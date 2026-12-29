@@ -1,8 +1,8 @@
 # 3. Use Cases
 
-**Project:** Meda Garage (digital marketplace for spare parts, garage services and delivery, Addis Ababa)
-**Phase:** P1 for UC-01 to UC-17. P2 for UC-18 to UC-20 (section 3.3, stubs only).
-**Status:** Final draft v1.2 (for review, updated with owner decisions D-37, D-39, D-6, D-26) · **Date:** 29 Dec 2026
+**Project:** Meda Garage (digital marketplace for spare parts and delivery, Addis Ababa)
+**Phase:** P1 only, UC-01 to UC-17 (D-52). **Platform:** one responsive web app; each actor uses the same app and sees the screens for their role (D-51).
+**Status:** Final draft v1.3 (web app only and Phase 1 only, D-51 to D-56; earlier: D-37, D-39, D-6, D-26) · **Date:** 29 Dec 2026
 **Depends on:** SRS section 2 (Meda Garage Requirements v0.1, IDs `FR-###`, `NFR-##`, `SC-##`)
 **Feeds into:** 4. Database, 5. API, 6. Frontend, 8. Function spec, 9. Test plan
 
@@ -12,11 +12,12 @@
 
 ## 3.0 How to read this document
 
-- **Phase:** P1 = MVP pilot (build now). P2 = hidden behind feature flags (FR-231) until the go decision.
+- **Phase:** P1 = MVP pilot. Nothing after P1 is described here (D-52).
+- **"The app"** means the Meda Garage web app in a phone or desktop browser. "Tap" also means click.
 - **Actors** are the roles from SRS section 0: Customer, Spare Part Supplier (Merchant), Rider, Call-center agent, Field agent, Admin/Operations, Super admin/Finance.
 - **Main flow** is the happy path. **Alternate and error flows** are the failure paths. Every error path must have a test (doc 9).
 - **Security and audit** rows show who can do the action, what is logged, and what must never be shown or logged. This follows the checklist section 2.2 and section 3.6.
-- "Server" means the Meda Garage API. The mobile app and the web dashboards never decide money, stock, prices, or permissions alone.
+- "Server" means the Meda Garage API. The web app never decides money, stock, prices, or permissions alone.
 
 ---
 
@@ -41,9 +42,6 @@
 | UC-15 | Finance reconciliation and payouts             | Finance                   | P1    | FR-103, FR-169, FR-172, FR-225 to FR-228                                                                   |
 | UC-16 | Privacy: export data, delete account           | All users                 | P1    | FR-044 to FR-048, FR-234, FR-260, FR-262                                                                   |
 | UC-17 | Field agent onboards merchant                  | Field agent               | P1    | FR-074, FR-290                                                                                             |
-| UC-18 | Book garage, mechanic or car-wash service      | Customer                  | P2    | FR-263 to FR-270                                                                                           |
-| UC-19 | Escrow payment and warranty claim              | Customer, Merchant        | P2    | FR-271, FR-272                                                                                             |
-| UC-20 | Fleet portal and bulk orders                   | Fleet manager             | P2    | FR-278                                                                                                     |
 
 ---
 
@@ -113,7 +111,7 @@
 - Social login email matches an existing account: never auto-merge. The user must prove ownership with password or OTP first (FR-018, SC-09).
 - Unlinking the last sign-in method is blocked (FR-019).
 - SIM reassigned to another person (SC-05): OTP alone cannot change payout details or delete the account. Those need password or staff review. A new owner of a recycled number uses the support flow (FR-289): the old account is frozen, never transferred.
-- Sessions list (FR-029): shows device, app version, last active and approximate place. The user can revoke any one.
+- Sessions list (FR-029): shows device and browser, last active and approximate place. The user can revoke any one.
 - Optional email (FR-031): verified by a 24-hour link. Email is never required.
 
 **Postcondition (success):** Credentials and sessions match the user's latest choice. Old sessions are revoked when required.
@@ -139,7 +137,10 @@ The wizard has **3 steps** (D-39, "as simple as possible").
 2. Step 2, Shop: address, sub-city, woreda, map pin, pickup and delivery toggle (FR-065, FR-066); working days and hours, pre-filled Monday to Saturday 08:30 to 18:00, with "Accept urgent orders" and "24 hours" options (FR-067, FR-068); one shop photo (FR-069).
 3. Step 3, Review and agree: a short summary with "Edit" links, then the Merchant Agreement, scrolled to the end and ticked before "Complete" turns on (FR-070, FR-253).
 
-The first spare part and more shop photos are added from the dashboard, also while the shop waits for approval. The garage, mechanic and car-wash "Services Offered" step is P2 only. 4. Status becomes **Pending verification**. The merchant sees "We will review within [X] hours" (FR-071). 5. Admin approves. The merchant gets a push and an SMS. The Verified badge is set and the trial period starts (FR-072, FR-079).
+The first spare part and more shop photos are added from the dashboard, also while the shop waits for approval. 
+
+4. Status becomes **Pending verification**. The merchant sees "We will review within [X] hours" (FR-071).
+5. Admin approves. The merchant gets a web push (if allowed) and an SMS. The Verified badge is set and the trial period starts (FR-072, FR-079).
 
 **Alternate and error flows**
 
@@ -147,7 +148,7 @@ The first spare part and more shop photos are added from the dashboard, also whi
 - Duplicate TIN: rejected and flagged for Admin review (FR-063).
 - Bad licence file: clear message naming the limit and types (FR-064, FR-243).
 - Admin rejects: reason shown. The merchant edits and resubmits. Old reasons stay visible (FR-073).
-- Admin asks for more info: merchant gets a push and SMS.
+- Admin asks for more info: merchant gets a web push (if allowed) and SMS.
 - Field agent creates the profile for the merchant: OTP goes to the merchant's phone for consent (FR-074, UC-17).
 - Key data changed after approval (licence, TIN, address): re-verification. Old data stays live until approval (FR-078).
 
@@ -288,7 +289,7 @@ The first spare part and more shop photos are added from the dashboard, also whi
 | Actor        | Merchant (Owner or Staff)                               |
 | Phase        | P1                                                      |
 | Precondition | Order is in state Placed. Shop is Open.                 |
-| Trigger      | Push or SMS "New order", or merchant opens "New Order". |
+| Trigger      | Web push or SMS "New order", or the merchant opens "New Order". |
 | Linked FR    | FR-148 to FR-159                                        |
 
 **Main flow**
@@ -305,7 +306,7 @@ The first spare part and more shop photos are added from the dashboard, also whi
 - Stock too low at accept: accept blocked, merchant asked to update stock or reject (FR-152).
 - Shop closes after accept: order continues. Closing only affects new orders (SC-36, FR-075).
 - Merchant acceptance rate under 80 percent: warning, and Admin sees the metric (FR-157).
-- Alert continues (sound or vibration, Android foreground) until the order is opened or the window ends (FR-159).
+- Alert continues (sound in the open tab, repeating web push when closed) until the order is opened or the window ends (FR-159).
 
 **Postcondition (success):** Order is Accepted with stock still reserved, or Rejected or Cancelled with the reservation released and a refund if needed.
 
@@ -317,7 +318,7 @@ The first spare part and more shop photos are added from the dashboard, also whi
 
 | Field        | Detail                                              |
 | ------------ | --------------------------------------------------- |
-| Actor        | Rider, Operations (dispatch desk), Customer (buyer) |
+| Actor        | Rider, Dispatcher (ops role, dispatch desk), Customer (buyer) |
 | Phase        | P1                                                  |
 | Precondition | Order is Accepted. Rider is Active and Online.      |
 | Trigger      | Rider accepts a job offer, or Ops assigns a rider.  |
@@ -338,7 +339,7 @@ The first spare part and more shop photos are added from the dashboard, also whi
 - Buyer unreachable: rider can raise the issue after 10 minutes and 3 logged call attempts. Ops decide (FR-168, SC-32).
 - Rider cancels or goes offline mid-job: Ops alerted, reassignment, both parties notified (FR-176).
 - Order without rider after 5 minutes: highlighted and escalated (FR-175).
-- Connection lost: updates queue and sync in order later. Ops see "last seen" (FR-182, SC-30).
+- Connection lost: the rider's installable web app queues the steps, code entry and cash records in the browser and sends them in order when back online (FR-292, FR-293, `POST /rider/sync`). Ops see "last seen" (FR-182, SC-30).
 - Shop not ready, part damaged, accident or wrong address: rider reports an issue with a photo (FR-180, SC-37).
 - Skipped or reversed status step: rejected (FR-165).
 - Delivery code is sent only to the buyer, never to the merchant or the rider (FR-204). The buyer can see it in the order screen and ask for a new one; the old one stops working (FR-288).
@@ -451,14 +452,14 @@ The first spare part and more shop photos are added from the dashboard, also whi
 | ------------ | ---------------------------------------------------------------- |
 | Actor        | All users                                                        |
 | Phase        | P1                                                               |
-| Precondition | User has a verified phone. Push token is registered for the app. |
+| Precondition | User has a verified phone. Web push is allowed on at least one browser (FR-294), or SMS only. |
 | Trigger      | Any event listed in FR-200.                                      |
 | Linked FR    | FR-050, FR-055 to FR-059, FR-200 to FR-208                       |
 
 **Main flow**
 
 1. The system creates a notification event (order, delivery, return, payout, security).
-2. The system sends push first. If a critical push is not delivered or opened within 60 seconds, it sends SMS (FR-203).
+2. The system sends a web push and an in-app notification first. If a critical push is not delivered or opened within 60 seconds, or push is not allowed, it sends SMS (FR-203).
 3. The notification centre shows the item, with unread badge and mark read or delete (FR-201).
 4. Tapping opens the right screen. If the item is gone, a friendly "no longer available" screen is shown (FR-202).
 
@@ -480,16 +481,16 @@ The first spare part and more shop photos are added from the dashboard, also whi
 
 | Field        | Detail                                |
 | ------------ | ------------------------------------- |
-| Actor        | Admin, Super admin                    |
+| Actor        | Admin, Super admin, Dispatcher (ops role `admin_ops`, D-55) |
 | Phase        | P1                                    |
 | Precondition | Staff account with TOTP MFA (FR-033). |
-| Trigger      | Staff logs in to the admin dashboard. |
+| Trigger      | Staff signs in to the web app and gets the admin screens for their role. |
 | Linked FR    | See section 3.1                       |
 
 **Main flow**
 
 1. Staff sees the dashboard: orders today, GMV, active merchants, acceptance rate, delivery time, disputes, rating (FR-209).
-2. Staff works queues: merchant approvals, rider approvals, moderation, disputes and refunds with SLA timers (FR-213, FR-232).
+2. Staff works queues: merchant approvals, rider approvals, moderation, disputes and refunds with SLA timers (FR-213, FR-232). Staff can look up buyers and filter them by type, Garage or Vehicle owner (FR-295).
 3. Staff changes config (commission, zones, fees, timeouts, feature flags). Each change is versioned with an effective date and never changes orders already placed (FR-214, FR-215).
 4. Every sensitive action is written to the immutable audit log (FR-217, FR-218).
 
@@ -500,7 +501,7 @@ The first spare part and more shop photos are added from the dashboard, also whi
 - Suspend or ban a user: staged workflow with reason. Appeal through support (FR-199).
 - Maintenance mode with a custom message (FR-230).
 - Staff cannot approve their own four-eyes request (FR-228).
-- Feature flags switch P2 features per city and role without an app release (FR-231).
+- Feature flags switch features per city and role without a release (FR-231).
 
 **Postcondition (success):** The change is applied with the right effective date and an audit record exists.
 
@@ -625,15 +626,9 @@ The first spare part and more shop photos are added from the dashboard, also whi
 
 ---
 
-## 3.3 Phase 2 use cases (stubs, hidden behind feature flags)
+## 3.3 Removed use cases
 
-These are kept so nothing is lost. They are not built in P1 (SRS section 7). Full detail comes after the go decision.
-
-| ID    | Use case                                  | Summary                                                                                                           | Linked FR                |
-| ----- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| UC-18 | Book garage, mechanic or car-wash service | Choose vehicle, service, date, time, address; provider accepts or rejects; double-booking blocked.                | FR-263 to FR-270, FR-274 |
-| UC-19 | Escrow payment and warranty claim         | Funds held by a licensed partner until buyer confirms. Warranty claim with mediation. Needs legal approval first. | FR-271, FR-272           |
-| UC-20 | Fleet portal and bulk orders              | Company accounts, many users, approvals, bulk pricing, invoices.                                                  | FR-278                   |
+UC-18 (service booking), UC-19 (escrow and warranty) and UC-20 (fleet portal) were Phase 2 ideas. They are not part of this project (D-52). Their numbers are not reused.
 
 ---
 

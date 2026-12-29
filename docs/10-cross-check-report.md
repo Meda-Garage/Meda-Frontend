@@ -1,6 +1,6 @@
 # 10. Cross-Check Report
 
-**Project:** Meda Garage · **Status:** Review v1.2 (all recommendations accepted by the owner, 10.12) · **Date:** 29 Dec 2026
+**Project:** Meda Garage · **Status:** Review v1.3 (owner decisions D-51 to D-56 added: web app only, Phase 1 only, 10.12) · **Date:** 29 Dec 2026
 **Checked:** docs 1 to 9, and the code in this repository (`src/`, `prisma/`, `.github/`, `.env.example`, `package.json`)
 **Checked against:** Production Application Documentation Checklist (2026)
 
@@ -199,13 +199,13 @@ Features the SRS requires (or that a production app needs) but that had no endpo
 
 ## 10.7 SEO and metadata
 
-The SRS had no SEO or metadata requirement. Meda Garage is mainly an Android app, but three things still need it: (1) the public web pages (landing and legal), (2) **share links** for parts and shops (SRS §6.2 "Share link (Should)") that people will send in Telegram — the link preview needs Open Graph tags, and (3) staff dashboards and the API, which must **not** be indexed.
+The SRS had no SEO or metadata requirement. Meda Garage is a web app (D-51) whose screens sit behind sign-in, but three things still need it: (1) the public web pages (landing and legal), (2) **share links** for parts and shops (SRS §6.2 "Share link (Should)") that people will send in Telegram — the link preview needs Open Graph tags, and (3) staff dashboards and the API, which must **not** be indexed.
 
 | ID    | Problem                                                                                                                          | Action                                                                                                                                | Status                        |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | X-110 | No SEO or metadata requirement anywhere.                                                                                         | New FR-284, FR-285 and doc 6 §6.14.                                                                                                   | Fixed in docs                 |
 | X-111 | Share links would show a bare URL in Telegram with no title, photo or price.                                                     | Share pages `/l/:listingId` and `/s/:shopId` with `og:title`, `og:description`, `og:image` (medium size), `og:url`, `twitter:card`.   | Fixed in docs                 |
-| X-112 | Share links and notifications should open the app when installed.                                                                | Android App Links (`/.well-known/assetlinks.json`), fallback to the web page and a Play Store link.                                   | Fixed in docs                 |
+| X-112 | Share links and notifications should open the app when installed.                                                                | Superseded by D-51: share links are web app routes; the installed web app opens links in its scope (doc 6, 6.14.2).                                   | Fixed in docs                 |
 | X-113 | Admin web and API could be indexed by search engines.                                                                            | `robots.txt` disallow on admin host; `<meta name="robots" content="noindex">` on all staff pages; `X-Robots-Tag: noindex` on the API. | Fixed in docs                 |
 | X-114 | English and Amharic pages need `lang` and `hreflang`.                                                                            | `<html lang="am">` / `lang="en"`, `hreflang` alternates, canonical URL.                                                               | Fixed in docs                 |
 | X-115 | Product structured data (schema.org `Product`, `Offer` in ETB) helps search results, but only if listings are public on the web. | D-41 (accepted): P1 share pages carry `Product` JSON-LD; a full public catalog with sitemap is P2.                                    | Fixed in docs (D-41 accepted) |
@@ -236,7 +236,7 @@ Earlier decisions keep their numbers. New ones start at D-36. Rows marked **Deci
 
 | #        | Decision                                     | Decision (all accepted by the owner, 29 Dec 2026)                                                                                                           | Owner                  | Doc              |
 | -------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ---------------- |
-| D-1      | Mobile auth: cookies or Bearer               | Web cookies, mobile Bearer                                                                                                                                  | Backend lead           | 5                |
+| D-1      | Auth for the clients | httpOnly cookies + CSRF for every role (only web clients, D-51) | Backend lead           | 5                |
 | D-2      | Argon2id or bcrypt                           | Argon2id                                                                                                                                                    | Backend lead           | 4                |
 | D-5      | Stock reserved at placement                  | Yes (now in SRS FR-094)                                                                                                                                     | Backend, product       | 4, 5, 8          |
 | D-6      | Telebirr settlement and fees                 | **Decided:** Meda Garage pays the fee; money arrives at transaction time                                                                                    | Owner                  | 2, 3, 4, 8       |
@@ -246,16 +246,16 @@ Earlier decisions keep their numbers. New ones start at D-36. Rows marked **Deci
 | D-10     | "Already registered" at OTP request          | Accept, rate-limited                                                                                                                                        | Product                | 5                |
 | D-11     | Bulk import format                           | CSV first                                                                                                                                                   | Backend lead           | 5                |
 | D-12     | Cursor format                                | Opaque base64                                                                                                                                               | Backend lead           | 5                |
-| D-13     | One app or three                             | One codebase, three shells                                                                                                                                  | Product                | 6                |
-| D-14     | Mobile framework                             | React Native + Expo                                                                                                                                         | Frontend lead          | 6                |
+| D-13     | One app or three                             | Superseded by D-51: one responsive web app, role-based screens | Product                | 6                |
+| D-14     | Mobile framework                             | Superseded by D-51: no mobile framework | Frontend lead          | 6                |
 | D-15     | Web framework                                | React 19 + Vite                                                                                                                                             | Frontend lead          | 6                |
 | D-16     | Figma tokens                                 | Export before build                                                                                                                                         | Designer               | 6                |
 | D-17     | Amharic copy owner                           | **Decided:** the owner writes and checks all Amharic text                                                                                                   | Owner                  | 2, 6             |
 | D-18     | Sharing `packages/`                          | Not needed: backend only (D-40); API shared through `openapi/openapi.yaml`                                                                                  | —                      | 7                |
 | D-19     | Folder and file naming                       | `middlewares/`, kebab-case files                                                                                                                            | Backend lead           | 7                |
 | D-20     | Repo layer                                   | Money, stock, orders only                                                                                                                                   | Backend lead           | 7                |
-| D-21     | Mobile E2E tool                              | Maestro                                                                                                                                                     | QA                     | 7                |
-| D-22     | Certificate pinning                          | Yes, with rotation plan                                                                                                                                     | Mobile lead            | 7                |
+| D-21     | Mobile E2E tool                              | Superseded by D-51: no mobile E2E tool | QA                     | 7                |
+| D-22     | Certificate pinning                          | Superseded by D-51: no native app to pin | Mobile lead            | 7                |
 | D-23     | OTP sign-in during password lock             | Yes, OTP has its own limits                                                                                                                                 | Product, security      | 8                |
 | D-24     | Commission base                              | Items after discount, no delivery fee                                                                                                                       | Finance                | 8                |
 | D-25     | Delivery fee on merchant-fault returns       | Refund it                                                                                                                                                   | Legal, product         | 8                |
@@ -264,7 +264,7 @@ Earlier decisions keep their numbers. New ones start at D-36. Rows marked **Deci
 | D-28     | Distance for delivery fee                    | Straight line in P1                                                                                                                                         | Ops                    | 8                |
 | D-29     | Exchange returns                             | Manual in P1                                                                                                                                                | Product                | 8                |
 | D-30     | Restocking fee                               | 0                                                                                                                                                           | Product                | 8                |
-| D-31     | Test tools                                   | Vitest, Supertest, Playwright, Maestro                                                                                                                      | Leads                  | 9                |
+| D-31     | Test tools                                   | Vitest, Supertest, Playwright | Leads                  | 9                |
 | D-32     | CI Postgres service                          | Required (release blocker)                                                                                                                                  | DevOps                 | 9                |
 | D-33     | Telebirr sandbox credentials                 | **Decided:** held by the owner or the PM (M); never in the repo                                                                                             | Owner / PM             | 9                |
 | D-34     | Staging SMS                                  | **Decided:** real telecom SMS gateway, sending only to an allow-list of team test numbers                                                                   | Owner                  | 2, 9             |
@@ -274,13 +274,19 @@ Earlier decisions keep their numbers. New ones start at D-36. Rows marked **Deci
 | **D-38** | Reviews and returns timing                   | Reviews from `delivered`; returns only from `delivered` inside the window                                                                                   | Product                | 2, 3, 4, 8       |
 | **D-39** | Merchant wizard steps                        | **Decided:** 3 steps ("as simple as possible")                                                                                                              | Owner                  | 2, 3, 4, 6, 9    |
 | **D-40** | Repository layout                            | **Decided:** this repo = backend only                                                                                                                       | Owner                  | 7                |
-| **D-41** | Public web catalog                           | P1: share pages only (with OG and JSON-LD). Full catalog and sitemap: P2                                                                                    | Product                | 6                |
+| **D-41** | Public web catalog                           | P1: share pages only (with OG and JSON-LD). No indexed catalog (D-52) | Product                | 6                |
 | **D-42** | Recycled phone numbers                       | Freeze old account; support verifies; never transfer orders or payouts                                                                                      | Product, legal         | 2                |
 | **D-43** | Rider offers in P1                           | Broadcast to online riders in the zone, or Ops picks; no ranking                                                                                            | Ops                    | 8                |
 | **D-44** | COD limit source                             | Config by customer tier only                                                                                                                                | Finance, ops           | 4, 8             |
 | **D-46** | Refresh grace window                         | 30 seconds, once                                                                                                                                            | Backend lead, security | 8                |
 | **D-47** | Who pays for promo discounts                 | Platform-funded; commission on pre-promo amount                                                                                                             | Finance                | 4, 8             |
 | **D-48** | Accessibility target                         | WCAG 2.2 AA                                                                                                                                                 | Product, designer      | 2, 6             |
+| **D-51** | Platform | One responsive web app for every role (phone and desktop); no mobile apps | Owner | 1 to 10 |
+| **D-52** | Scope | Phase 1 only; Phase 2 items removed from all docs | Owner | 1 to 10 |
+| **D-53** | Rider offline | Installable web app (PWA) with an offline queue in the browser (action data only) | Owner | 2, 5, 6, 9 |
+| **D-54** | Alerts without native push | Web push + in-app + SMS fallback | Owner | 2, 4, 5, 7, 8, 9 |
+| **D-55** | Dispatcher role in the design | Display name of `admin_ops` | Owner | 2, 3, 4, 6 |
+| **D-56** | Buyers page and buyer type | Admin Buyers page; `buyerType` garage or vehicle owner | Owner | 2, 4, 5, 6 |
 | **D-50** | Field agent MFA                              | Yes (FR-290)                                                                                                                                                | Security               | 2, 3             |
 
 ---
@@ -352,5 +358,16 @@ Use the same table for every Must requirement before build. A row that cannot be
 | D-26       | Minimum payout amount                                     | Not decided yet, to be verified. | Stays a config value (`payout.minimumSantim`) that must be set before the first payout batch.     |
 | D-37       | Cash on delivery: stock leaves when the cash is recorded? | Correct.                         | No change needed.                                                                                 |
 | All others | Every remaining recommendation in 10.9                    | Accepted.                        | "Proposed" notes removed in docs 2 to 9; the open-decision tables in each doc now say "accepted". |
+
+**Third round (29 Dec 2026, with the admin page designs):**
+
+| #    | Question                                   | Owner's answer                                                 | What changed                                                                                     |
+| ---- | ------------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| D-51 | Mobile apps?                               | None. Web apps only, with role-based screens, responsive on phone and desktop. | Docs 1 to 9: mobile app text, Bearer tokens, app-version check, app stores, Maestro removed. Responsive rules in doc 6, 6.2.6. FR-296. |
+| D-52 | Phase 2 content?                           | Phase 1 only; no car wash and other unrelated items.          | P2 requirements, use cases, tables, endpoints, files, functions and tests removed.               |
+| D-53 | Rider offline on the web                   | Installable web app with an offline queue.                    | FR-292, FR-293; doc 5 5.1.3; doc 6 6.17 (W-21); doc 9 T-WEB-03 to T-WEB-06.                       |
+| D-54 | Alerts                                     | Web push + SMS fallback.                                      | FR-159, FR-200, FR-203, FR-294; doc 4 `WebPushSubscription`; doc 5 push-subscription endpoints. |
+| D-55 | "Dispatcher" role in the design            | Add to the docs.                                              | Display name of `admin_ops`.                                                                     |
+| D-56 | "Buyers" page in the design                | Add to the docs.                                              | FR-043 `buyerType`, FR-295, `GET /admin/buyers`, doc 6 admin route.                             |
 
 **Still open:** the minimum payout amount (D-26) and the Telebirr signature header and algorithm (D-27, must come from the Telebirr integration spec).

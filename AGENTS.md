@@ -10,9 +10,10 @@ Read this file before you change anything. It is short on purpose. The details l
 
 ## 1. What this repository is
 
-The **web frontend** for Meda Garage, a spare-parts marketplace in Ethiopia. It holds the web
-dashboards: admin, super admin, finance, ops, call center and field agent screens, plus the web
-screens for merchants (doc 6, sections 6.1 and 6.4.4).
+The **web app** for Meda Garage, a spare-parts marketplace in Ethiopia. It is the **only** client
+(D-51): one responsive app (phone and desktop) with role-based screens for buyers, merchants,
+riders and staff (admin, super admin, finance, ops or dispatcher, call center, field agent). There
+are no mobile apps. Phase 1 only (D-52). Routes for every role: doc 6, section 6.15.
 
 It is a single-page app (SPA). It talks to the backend
 ([Garage-Backend](https://github.com/Meda-Garage/Garage-Backend)) **only over HTTP**.
@@ -20,7 +21,6 @@ It is a single-page app (SPA). It talks to the backend
 | Not here                                 | Where it lives                                 |
 | ---------------------------------------- | ---------------------------------------------- |
 | The API, database, business rules        | Garage-Backend repository                      |
-| Customer, merchant and rider mobile apps | Mobile repository (React Native + Expo, D-14)  |
 | Public share pages that need server HTML | Not decided for this repo. Ask (doc 6, 6.14.1) |
 
 | Part         | Choice                                                |
@@ -40,8 +40,9 @@ It is a single-page app (SPA). It talks to the backend
 
 1. **`docs/`**: the product and technical spec, shared with the backend. For this repo the main
    ones are **doc 6** (screens, states, design rules), **doc 5** (the API contract), **doc 3**
-   (use cases) and **doc 9** (test plan). Doc 7 describes backend files only (D-40); the frontend
-   folder rules are in section 5 of this file.
+   (use cases) and **doc 9** (test plan). Doc 7 describes backend files only (D-40). The web app's
+   folders, files, functions and tests are in doc 6, sections 6.16 to 6.19, and section 5 of this
+   file.
 2. **This file**: how to work in the repo.
 3. **The code**: what exists today.
 
@@ -81,10 +82,10 @@ Other scripts: `npm test`, `npm run test:watch`, `npm run test:coverage`, `npm r
   screen needs a field the API does not return, do not fake it. Ask.
 - **Do not change a decision.** Decisions have `D-##` numbers (full list: doc 10, section 10.9).
   All are decided except **D-26** and **D-27** (backend topics). Do not resolve them yourself.
-- **Phase 2 is off limits.** Screens in doc 6, section 6.4.5, and anything marked P2 are not built
-  in P1.
-- **Mobile screens do not belong here.** Customer, merchant and rider app screens (doc 6, 6.4.1 to
-  6.4.3) are built in the mobile repo, unless doc 6 lists a web route for them.
+- **Phase 1 only (D-52).** Do not build car wash, garage booking, escrow, warranty, fleet or other
+  later-phase features.
+- **Every screen works on phone and desktop** (360 px to 1440 px and wider, doc 6, 6.2.6). Check
+  both before you open a PR.
 - **No new dependency** (npm package, CDN, font service, analytics, error tracker, external
   script) without asking first. A new external origin also needs a CSP change (section 8).
 
@@ -200,7 +201,9 @@ If a change does not fit this shape, say so. Do not force it in somewhere.
 | `csrf`          | Yes            | Copied into `X-CSRF-Token` on POST, PUT, PATCH, DELETE. |
 
 - **Never store a token, session or user data in `localStorage`, `sessionStorage`, IndexedDB,
-  Zustand or a URL.** Never add an `Authorization` header in this app (that is for mobile). Lint
+  Zustand or a URL.** The one exception is the rider offline queue (doc 6, W-21): IndexedDB holds
+  only queued rider actions, never tokens or profile data, and is cleared on sign-out. Never add
+  an `Authorization` header in this app. Lint
   blocks `localStorage` and `sessionStorage`. Do not work around it.
 - Who is signed in comes **only** from `useSession()` (`GET /users/me`).
 - On `401` the client refreshes **once** for all parallel requests, then retries once. Do not add

@@ -1,7 +1,9 @@
 # 7. Folder and File Structure
 
-**Project:** Meda Garage · **Status:** Final draft v1.2 (backend only, D-40 decided) · **Date:** 29 Dec 2026
-**Phase:** P1 for sections 7.0 to 7.9. P2 files are in 7.10 and are not created in the P1 build.
+**Project:** Meda Garage · **Status:** Final draft v1.3 (backend only, D-40; web app only and Phase 1 only, D-51, D-52) · **Date:** 29 Dec 2026
+**Phase:** P1 only (D-52). No later-phase files are described.
+
+**Change log v1.3:** the only client is the web app (Meda-Frontend repo, D-51): no Bearer tokens, no app-version middleware; push is web push (`web-push.gateway.ts`, `push-subscription.service.ts`); the Phase 2 file list (old 7.10) is removed.
 **Depends on:** 4. Database, 5. API
 **Feeds into:** PR reviews (Template Steward and PR Steward), 8. Function spec, 9. Test plan
 
@@ -11,7 +13,7 @@
 
 ## 7.0 Repository layout
 
-This repository (`Garage-Backend`) is the **backend only** (D-40, decided). The web dashboards and the mobile apps live in their own repositories, with their own folder docs. They talk to this backend only through the HTTP API in doc 5, described by `openapi/openapi.yaml`.
+This repository (`Garage-Backend`) is the **backend only** (D-40, decided). The web app (all roles, phone and desktop) lives in the Meda-Frontend repository; its folders, files, functions and tests are in doc 6, sections 6.15 to 6.19. There are no mobile apps (D-51). They talk to this backend only through the HTTP API in doc 5, described by `openapi/openapi.yaml`.
 
 "The worksim repo" in this doc means the team's earlier project. Its rules (AGENTS.md, raw-body webhooks, `middlewares/` folder) are reused here.
 
@@ -34,15 +36,15 @@ garage-backend/
 │   ├── serializers/            DB row to public API shape (no hidden fields leak)
 │   ├── money/                  Pure money math in santim (no database, HTTP or time)
 │   ├── statemachines/          Order, delivery, shop, listing, payment transitions
-│   ├── integrations/           One folder per external provider (Telebirr, SMS, push, storage, maps)
+│   ├── integrations/           One folder per external provider (Telebirr, SMS, web push, storage, maps)
 │   ├── jobs/                   Worker entry, job handlers, scheduler (DB-backed)
 │   ├── webhooks/               Signature check and parsers (raw body)
 │   ├── security/               Hashing, OTP, encryption, token families, signed URLs
-│   ├── i18n/                   English and Amharic text for SMS, push and receipts (NFR-54)
+│   ├── i18n/                   English and Amharic text for SMS, web push and receipts (NFR-54)
 │   ├── utils/                  Stateless helpers: api-error, response envelope, clock, ids
 │   └── types/                  Express augmentation, shared internal types
 ├── tests/                      Mirrors src/ exactly (7.4); tests/integration/ for real-Postgres tests
-├── openapi/openapi.yaml        API contract for the web and mobile repos (NFR-65)
+├── openapi/openapi.yaml        API contract for the web app repo (NFR-65)
 ├── infra/                      Deployment notes, env templates, backup and alert configs
 ├── docs/                       This documentation set
 ├── .github/                    CI workflows, PR template, CODEOWNERS
@@ -118,7 +120,7 @@ Repo layer note (7.1.2): the team's template calls Prisma from services directly
 | src/services/mfa.service.ts               | Service    | TOTP setup, verify, recovery codes                                                             | security/totp                                       | tests/services/mfa.service.test.ts               |
 | src/services/user.service.ts              | Service    | Profile, avatar, deactivate, deletion request                                                  | repos/user.repo, services/data-request.service      | tests/services/user.service.test.ts              |
 | src/services/data-request.service.ts      | Service    | Export and deletion steps, blockers                                                            | repos, jobs                                         | tests/services/data-request.service.test.ts      |
-| src/middlewares/auth.middleware.ts        | Middleware | Reads access token (cookie or Bearer), checks status                                           | security/tokens, repos/user.repo                    | tests/middlewares/auth.middleware.test.ts        |
+| src/middlewares/auth.middleware.ts        | Middleware | Reads the access token from its httpOnly cookie only, checks status | security/tokens, repos/user.repo                    | tests/middlewares/auth.middleware.test.ts        |
 | src/middlewares/role.middleware.ts        | Middleware | `requireRole(...)`, `requireMfa()`                                                             | —                                                   | tests/middlewares/role.middleware.test.ts        |
 | src/middlewares/owner.middleware.ts       | Middleware | Ownership helper per resource type                                                             | repos                                               | tests/middlewares/owner.middleware.test.ts       |
 | src/middlewares/rate-limit.middleware.ts  | Middleware | Named limits from config (5.4)                                                                 | utils/rate-store                                    | tests/middlewares/rate-limit.middleware.test.ts  |
@@ -126,7 +128,6 @@ Repo layer note (7.1.2): the team's template calls Prisma from services directly
 | src/middlewares/validate.middleware.ts    | Middleware | Zod validation for body, params, query (uses `req.validatedQuery`, Express 5 getter rule)      | schemas                                             | tests/middlewares/validate.middleware.test.ts    |
 | src/middlewares/error.middleware.ts       | Middleware | Maps ApiError and unknown errors. No stack or SQL to client.                                   | utils/api-error                                     | tests/middlewares/error.middleware.test.ts       |
 | src/middlewares/request-id.middleware.ts  | Middleware | Adds `X-Request-Id`, passes to logger                                                          | utils                                               | tests/middlewares/request-id.middleware.test.ts  |
-| src/middlewares/app-version.middleware.ts | Middleware | 426 when app too old (NFR-66)                                                                  | config                                              | tests/middlewares/app-version.middleware.test.ts |
 | src/middlewares/maintenance.middleware.ts | Middleware | 503 when maintenance on (FR-230)                                                               | repos/announcement.repo                             | tests/middlewares/maintenance.middleware.test.ts |
 | src/security/password.ts                  | Util       | Argon2id hash and verify, common-password list check                                           | argon2                                              | tests/security/password.test.ts                  |
 | src/security/otp.ts                       | Util       | 6-digit generate, HMAC hash, constant-time compare                                             | crypto                                              | tests/security/otp.test.ts                       |
@@ -236,7 +237,7 @@ Repo layer note (7.1.2): the team's template calls Prisma from services directly
 | src/integrations/sms/secondary-sms.ts           | Adapter   | Fallback SMS provider (NFR-08)                                       | tests/integrations/sms/secondary-sms.test.ts           |
 | src/integrations/telebirr/telebirr.client.ts    | Adapter   | Create checkout, query status, refund                                | tests/integrations/telebirr/telebirr.client.test.ts    |
 | src/integrations/telebirr/telebirr.signature.ts | Util      | Verify callback signature on raw bytes                               | tests/integrations/telebirr/telebirr.signature.test.ts |
-| src/integrations/push/push.gateway.ts           | Adapter   | Firebase Cloud Messaging send                                        | tests/integrations/push/push.gateway.test.ts           |
+| src/integrations/push/web-push.gateway.ts | Adapter   | Web Push send with VAPID keys; 404 or 410 from the push service revokes the subscription | tests/integrations/push/web-push.gateway.test.ts |
 | src/integrations/maps/maps.client.ts            | Adapter   | Reverse geocode, distance (with fallback to manual)                  | tests/integrations/maps/maps.client.test.ts            |
 | src/integrations/storage/object-storage.ts      | Adapter   | Put, get, signed URL, delete (encrypted at rest)                     | tests/integrations/storage/object-storage.test.ts      |
 | src/integrations/scanner/malware-scan.ts        | Adapter   | Virus scan before file is ready (FR-239)                             | tests/integrations/scanner/malware-scan.test.ts        |
@@ -276,8 +277,8 @@ Repo layer note (7.1.2): the team's template calls Prisma from services directly
 | src/types/express.d.ts                | Types    | `req.user`, `req.validatedQuery` (Express 5 makes `req.query` read-only, so validated values go here) | —                                            |
 | src/services/upload.service.ts        | Service  | Upload init, complete, quota, dedupe (doc 8, F-47)                                                    | tests/services/upload.service.test.ts        |
 | src/jobs/upload-process.job.ts        | Job      | Magic bytes, EXIF strip, scan, resize                                                                 | tests/jobs/upload-process.job.test.ts        |
-| src/services/device.service.ts        | Service  | Push token register and remove                                                                        | tests/services/device.service.test.ts        |
-| src/services/app-config.service.ts    | Service  | Flags, maintenance, minimum app version for `GET /app-config`                                         | tests/services/app-config.service.test.ts    |
+| src/services/push-subscription.service.ts | Service  | Web push subscription save and remove (FR-294) | tests/services/push-subscription.service.test.ts |
+| src/services/app-config.service.ts    | Service  | Flags, maintenance, announcements and the public VAPID key for `GET /app-config` | tests/services/app-config.service.test.ts    |
 | src/services/legal.service.ts         | Service  | Legal documents, versions, re-accept                                                                  | tests/services/legal.service.test.ts         |
 | src/services/analytics.service.ts     | Service  | Consent-checked analytics events, no personal data                                                    | tests/services/analytics.service.test.ts     |
 | src/services/block.service.ts         | Service  | User blocks                                                                                           | tests/services/block.service.test.ts         |
@@ -303,38 +304,39 @@ The repository today has a template skeleton. Rename these when the first featur
 | prisma/schema.prisma                      | same                                     | Empty today; build from doc 4                                                     |
 | .nvmrc (20)                               | .nvmrc (22)                              | Node 20 is end of life (C-09)                                                     |
 
-Missing today and listed above: upload, device, app-config, legal, analytics, block, special offer, pickup and share services.
+Missing today and listed above: upload, push-subscription, app-config, legal, analytics, block, special offer, pickup and share services.
 
 ### 7.1.9 Backend: routes list (wiring only)
 
 `auth`, `users`, `shops`, `catalog`, `listings`, `search`, `cart`, `checkout`, `orders`, `shop-orders`, `shop-returns`, `payments`, `rider`, `ops`, `returns`, `reviews`, `reports`, `notifications`, `devices`, `uploads`, `files`, `legal`, `app-config`, `share`, `surveys`, `analytics`, `finance`, `admin`, `agent`, `field`, `webhooks`, `system` (health, ready, version at the root, not under `/api/v1`).
 
-Route order matters: the global middleware order is: 0. `app.set('trust proxy', <exact hop count>)` (NFR-72). Never `true`.
+Route order matters: the global middleware order is:
+
+0. `app.set('trust proxy', <exact hop count>)` (NFR-72). Never `true`.
 
 1. request-id (server makes its own id; client id kept as `clientRequestId` only if it is a UUID)
 2. logger (pino-http with redaction of `authorization`, `cookie`, `set-cookie`, `x-csrf-token` headers and the `redact.ts` field list, NFR-74)
 3. security headers (HSTS, CSP for web, `X-Robots-Tag: noindex`)
 4. CORS (exact origins from `CORS_ORIGINS`)
 5. rate limit (global flood guard, **before** body parsing so big bodies are not parsed for blocked clients)
-6. app-version (for mobile)
-7. maintenance
-8. webhook routes with raw body parser (64 KB)
-9. JSON body parser (default 16 KB; route-level 100 KB for `/rider/sync` and bulk update)
-10. routes (per-route rate limits inside)
-11. not-found
-12. error handler (last)
+6. maintenance
+7. webhook routes with raw body parser (64 KB)
+8. JSON body parser (default 16 KB; route-level 100 KB for `/rider/sync` and bulk update)
+9. routes (per-route rate limits inside)
+10. not-found
+11. error handler (last)
 
-Webhook routes (step 8) are mounted **before** the JSON body parser, with a raw body parser, so signatures are checked on the exact bytes (worksim lesson, doc 9 tests this).
+Webhook routes (step 7) are mounted **before** the JSON body parser, with a raw body parser, so signatures are checked on the exact bytes (worksim lesson, doc 9 tests this).
 
 ---
 
-## 7.2 to 7.3 Web and mobile apps (not in this repository)
+## 7.2 to 7.3 The web app (not in this repository)
 
-Not in this repository (D-40). Rules the backend relies on:
+The web app is in the Meda-Frontend repository (D-40, D-51). Its folders and files are in doc 6, section 6.16. Rules the backend relies on:
 
-- Web dashboards use httpOnly cookies and send `X-CSRF-Token` (doc 5, 5.1.1).
-- Mobile apps use Bearer tokens kept in Keychain or Keystore only, send `X-App-Version`, and keep the `Idempotency-Key` and `clientEventId` of every pending action until the server answers (doc 5, 5.1.3).
-- Both build their API client from `openapi/openapi.yaml`.
+- Every role uses httpOnly cookies and sends `X-CSRF-Token` on writes (doc 5, 5.1.1). No Bearer tokens.
+- The web app keeps the `Idempotency-Key` of a pending write and the `clientEventId` of every queued rider action until the server answers (doc 5, 5.1.3, FR-293).
+- It builds its API types from `openapi/openapi.yaml`.
 
 ---
 
@@ -342,7 +344,7 @@ Not in this repository (D-40). Rules the backend relies on:
 
 - Test file path mirrors the source path exactly under `tests/`.
 - Integration tests with a real Postgres database live in `tests/integration/` (they do not mirror one source file).
-- End-to-end journeys run from the web and mobile repos against staging (doc 9).
+- End-to-end journeys run from the web app repo against staging (doc 9).
 - Name pattern: `<name>.test.ts`.
 - No test file is placed next to source code.
 
@@ -364,7 +366,7 @@ Not in this repository (D-40). Rules the backend relies on:
 | src/schemas/delivery.schema.ts | Rider steps, delivery code (4 digits, FR-167), pickup code (6 characters, FR-287)               | tests/schemas/delivery.schema.test.ts |
 | src/schemas/listing.schema.ts  | Listing, price, discount range                                                                  | tests/schemas/listing.schema.test.ts  |
 | src/schemas/errors.ts          | errorCode list (doc 5, 5.5)                                                                     | tests/schemas/errors.test.ts          |
-| src/i18n/en.json, am.json      | SMS, push and receipt text                                                                      | Lint: same keys in both (NFR-54)      |
+| src/i18n/en.json, am.json      | SMS, web push and receipt text                                                                      | Lint: same keys in both (NFR-54)      |
 
 ---
 
@@ -393,7 +395,7 @@ Secrets list (names only, stored in the secrets manager, NFR-24):
 | SMS_PRIMARY_KEY, SMS_SECONDARY_KEY                             | SMS                                                                         |
 | TELEBIRR_APP_ID, TELEBIRR_MERCHANT_APP_ID, TELEBIRR_SHORT_CODE | Payments (ids, not secret but kept with them)                               |
 | TELEBIRR_APP_KEY, TELEBIRR_PRIVATE_KEY, TELEBIRR_PUBLIC_KEY    | Request signing and callback verify (D-27)                                  |
-| FCM_SERVICE_ACCOUNT                                            | Push                                                                        |
+| VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT | Web push (the public key is also sent to browsers; the private key is secret) |
 | MAPS_API_KEY                                                   | Maps                                                                        |
 | STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY                         | Object storage (Supabase Storage S3 keys for now)                           |
 | SUPABASE_SERVICE_ROLE_KEY                                      | Server-only, if a Supabase admin API is used. Never in a client app.        |
@@ -430,8 +432,7 @@ Build in this order. Each file may depend only on files above it. This follows t
 18. `notification` services and push and SMS gateways.
 19. `admin`, `config`, `zone`, `feature-flag`, `audit`, `go-no-go`.
 20. `agent`, `call`, `assisted-order`, `light-profile`, `field-shop`.
-21. Publish `openapi/openapi.yaml` for the web and mobile repos (they build in their own repos).
-22. P2 only, after the go decision: booking, provider onboarding, escrow, warranty, fleet (7.10).
+21. Publish `openapi/openapi.yaml` for the web app repo (it builds in its own repo).
 
 ---
 
@@ -461,31 +462,6 @@ Build in this order. Each file may depend only on files above it. This follows t
 | D-40 | Repository layout                | **Decided:** this repo = backend only (7.0).                                                                                   |
 | D-7  | Database host                    | **Decided for now:** Supabase (doc 4, 4.0.1).                                                                                  |
 
-D-14, D-21 and D-22 (mobile framework, mobile E2E tool, certificate pinning) are decided in the mobile repo.
+D-14, D-21 and D-22 (mobile framework, mobile E2E tool, certificate pinning) are no longer needed: there are no mobile apps (D-51).
 
 ---
-
-## 7.10 Phase 2 files (not created in the P1 build)
-
-Folders and files below are reserved. Do not create them in P1 PRs. Each one needs the P2 go decision first. Names match doc 4 4.2.13 and doc 8 section 8.4.
-
-| File                                                                                                      | Type       | Purpose                                                        | Phase | Test file                                               |
-| --------------------------------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------- | ----- | ------------------------------------------------------- |
-| src/routes/providers.routes.ts, bookings.routes.ts, escrow.routes.ts, warranty.routes.ts, fleet.routes.ts | Route      | Wiring. Mounted, but return 404 while the feature flag is off. | P2    | tests/routes/*.test.ts                                  |
-| src/controllers/provider.controller.ts                                                                    | Controller | Provider profile and services                                  | P2    | tests/controllers/provider.controller.test.ts           |
-| src/services/provider.service.ts                                                                          | Service    | Provider profile and capacity                                  | P2    | tests/services/provider.service.test.ts                 |
-| src/services/provider-onboarding.service.ts                                                               | Service    | Reuses the shop wizard, adds services and capacity steps       | P2    | tests/services/provider-onboarding.service.test.ts      |
-| src/services/booking.service.ts                                                                           | Service    | Create, accept, reject, complete bookings                      | P2    | tests/services/booking.service.test.ts                  |
-| src/services/booking-slot.service.ts                                                                      | Service    | Slot creation and double-booking guard                         | P2    | tests/services/booking-slot.service.test.ts             |
-| src/services/booking-review.service.ts                                                                    | Service    | Reviews after completed bookings only                          | P2    | tests/services/booking-review.service.test.ts           |
-| src/services/escrow.service.ts                                                                            | Service    | Hold, release on buyer confirm, auto-release, dispute hold     | P2    | tests/services/escrow.service.test.ts                   |
-| src/services/warranty.service.ts                                                                          | Service    | Warranty terms per part                                        | P2    | tests/services/warranty.service.test.ts                 |
-| src/services/warranty-claim.service.ts                                                                    | Service    | Claim flow and mediation state                                 | P2    | tests/services/warranty-claim.service.test.ts           |
-| src/services/fleet.service.ts                                                                             | Service    | Fleet accounts, members, approvals, bulk pricing               | P2    | tests/services/fleet.service.test.ts                    |
-| src/statemachines/booking.machine.ts                                                                      | Pure       | Booking states                                                 | P2    | tests/statemachines/booking.machine.test.ts             |
-| src/integrations/escrow/escrow-partner.client.ts                                                          | Adapter    | Licensed escrow partner (needs legal approval first)           | P2    | tests/integrations/escrow/escrow-partner.client.test.ts |
-
-Changes to P1 files that P2 needs (add in the P2 PR, not before):
-
-- `quote.service.ts`: installer fee line (`installerFeeSantim`), P2 only.
-- `order.service.ts`: merged cart with a provider (FR-273, FR-274), P2 only.

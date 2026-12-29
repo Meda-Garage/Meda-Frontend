@@ -1,7 +1,9 @@
 # 4. Database Requirements and ER Diagram
 
-**Project:** Meda Garage · **Status:** Final draft v1.2 (for review, updated with owner decisions D-6, D-7, D-26, D-37, D-39) · **Date:** 29 Dec 2026
-**Phase:** P1 for entities 4.2.1 to 4.2.12 and all constraints. P2 entities are in 4.2.13 and are not in the first migration.
+**Project:** Meda Garage · **Status:** Final draft v1.3 (web app only and Phase 1 only, D-51 to D-56; earlier: D-6, D-7, D-26, D-37, D-39) · **Date:** 29 Dec 2026
+**Phase:** P1 only (D-52): entities 4.2.1 to 4.2.12 and all constraints. No later-phase tables are described.
+
+**Change log v1.3:** `DeviceToken` replaced by `WebPushSubscription` (D-54, FR-294); `isBusiness` replaced by `buyerType` (D-56, FR-043); `Session.appVersion` replaced by `userAgentLabel` (D-51); the Phase 2 entity list (old 4.2.13) removed (D-52); `FeatureFlag` no longer described as P2-only; `admin_ops` is shown as "Dispatcher" (D-55).
 **Depends on:** 3. Use Cases · SRS section 2, 3 (NFR-12, NFR-13, NFR-14, NFR-15, NFR-16, NFR-23, NFR-38, NFR-39)
 **Feeds into:** `prisma/schema.prisma`, 5. API, 8. Function spec, 9. Test plan
 
@@ -92,7 +94,7 @@ Supabase is only the database host (and, by default, the private file store). Th
 | 43  | CashDeposit            | Rider's deposit to Finance                                                          | Money    | P1    |
 | 44  | DeliveryZone           | Polygon with fee rules                                                              | Config   | P1    |
 | 45  | ConfigVersion          | Versioned platform settings                                                         | Config   | P1    |
-| 46  | FeatureFlag            | P2 flags per city and role                                                          | Config   | P1    |
+| 46  | FeatureFlag            | Feature flags per city and role | Config   | P1    |
 | 47  | Return                 | Return request                                                                      | Returns  | P1    |
 | 48  | ReturnDecision         | Admin decision (one per step)                                                       | Returns  | P1    |
 | 49  | Dispute                | Second challenge to a decision                                                      | Returns  | P1    |
@@ -100,7 +102,7 @@ Supabase is only the database host (and, by default, the private file store). Th
 | 51  | ReviewReply            | Merchant's single public reply                                                      | Trust    | P1    |
 | 52  | Report                 | User report on user, listing, review or merchant                                    | Trust    | P1    |
 | 53  | Notification           | In-app notification item                                                            | Notify   | P1    |
-| 54  | NotificationDelivery   | Push and SMS result per attempt                                                     | Notify   | P1    |
+| 54  | NotificationDelivery   | Web push, SMS and in-app result per attempt | Notify   | P1    |
 | 55  | NotificationPreference | Per user, per category, per channel                                                 | Notify   | P1    |
 | 56  | Job                    | Background job with retry state                                                     | Jobs     | P1    |
 | 57  | DeadLetter             | Job that failed after all retries                                                   | Jobs     | P1    |
@@ -117,7 +119,7 @@ Supabase is only the database host (and, by default, the private file store). Th
 | 68  | VerificationToken      | Short-lived token after OTP, bound to purpose and phone (used by doc 8 F-05)        | Identity | P1    |
 | 69  | OtpLock                | Per-phone OTP lock (FR-007)                                                         | Identity | P1    |
 | 70  | RefreshTokenUse        | Every rotated refresh token hash in a family, for reuse detection                   | Identity | P1    |
-| 71  | DeviceToken            | Push token per device (FR-200)                                                      | Notify   | P1    |
+| 71  | WebPushSubscription | Web push subscription per browser (FR-294) | Notify   | P1    |
 | 72  | Quote                  | Checkout quote snapshot, 10 minutes (doc 8 F-17)                                    | Ordering | P1    |
 | 73  | PickupCode             | Hashed pickup code for pickup orders (FR-287)                                       | Ordering | P1    |
 | 74  | PromoCode              | Promo or referral code and its rules (FR-146)                                       | Ordering | P1    |
@@ -166,7 +168,7 @@ Types use Prisma names. `?` means nullable. Enums are listed in 4.4.
 | deletionRequestedAt     | DateTime?       |                              | Starts 14-day grace (FR-045)                                                                                                                                                                                          |
 | deletionDueAt           | DateTime?       |                              | Erasure due within 30 days (FR-046)                                                                                                                                                                                   |
 | legalHold               | Boolean         | default false                | Blocks purge (FR-260)                                                                                                                                                                                                 |
-| isBusiness              | Boolean         | default false                | Garage or mechanic business account (FR-043)                                                                                                                                                                          |
+| buyerType | Enum BuyerType | default `vehicle_owner` | `garage` or `vehicle_owner` (FR-043, FR-295, D-56). Business name and TIN only for `garage` |
 | businessName            | String?         | max 160                      | Shown on receipts (FR-043)                                                                                                                                                                                            |
 | businessTinEncrypted    | Bytes?          |                              | FR-043                                                                                                                                                                                                                |
 | isLightProfile          | Boolean         | default false                | Created by a call-center agent for a caller with no app account (FR-221). Becomes `false` when the person registers with the same number.                                                                             |
@@ -234,7 +236,7 @@ Index: (`phoneBlindIndex`, `createdAt`) for the per-hour send limit.
 | previousRotatedAt | DateTime? |                        | When `previousTokenHash` was replaced                                                               |
 | rememberMe        | Boolean   |                        | 30 days vs 24 h idle (FR-020)                                                                       |
 | deviceLabel       | String    | max 120                |                                                                                                     |
-| appVersion        | String?   |                        | FR-029                                                                                              |
+| userAgentLabel | String?   |                        | Browser and OS, e.g. "Chrome on Android" (FR-029). Never the full user-agent string |
 | approxRegion      | String?   |                        | City-level only, from IP (FR-029)                                                                   |
 | lastActiveAt      | DateTime  |                        |                                                                                                     |
 | expiresAt         | DateTime  |                        |                                                                                                     |
@@ -252,7 +254,7 @@ Index: (`userId`, `revokedAt`), (`familyId`).
 | Field       | Type                                                                                                                                     | Constraints                                                                                         |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | userId      | String                                                                                                                                   | FK                                                                                                  |
-| role        | Enum Role (`customer`, `merchant_owner`, `merchant_staff`, `rider`, `field_agent`, `call_center`, `admin_ops`, `finance`, `super_admin`) |                                                                                                     |
+| role        | Enum Role (`customer`, `merchant_owner`, `merchant_staff`, `rider`, `field_agent`, `call_center`, `admin_ops`, `finance`, `super_admin`). `admin_ops` is shown as "Admin" and, on the dispatch desk, "Dispatcher" (D-55) |                                                                                                     |
 | grantedById | String?                                                                                                                                  | FK → User.id. Null when the system grants the role at self-registration (customer, merchant_owner). |
 | grantedAt   | DateTime                                                                                                                                 |                                                                                                     |
 | revokedAt   | DateTime?                                                                                                                                |                                                                                                     |
@@ -552,7 +554,7 @@ Telebirr money (D-6): Meda Garage pays the Telebirr fee; the merchant's amount i
 
 **ConfigVersion**: `id`, `key` (e.g. `commission.default`, `timeouts.merchant_response`, `returns.window_hours`, `cod.limit.new_user`), `valueJson`, `effectiveAt`, `createdById`, `reason`, `supersededAt?`. Unique (`key`, `effectiveAt`). Orders read the version that was effective when the order was placed (FR-215). Store the chosen version id on the order where it matters (commission rate and delivery fee).
 
-**FeatureFlag**: `key` (e.g. `p2.garage_booking`), `cityId`, `role?`, `enabled`, `updatedById`, `updatedAt`. Unique (`key`, `cityId`, `role`).
+**FeatureFlag**: `key` (e.g. `promo.codes_enabled`), `cityId`, `role?`, `enabled`, `updatedById`, `updatedAt`. Unique (`key`, `cityId`, `role`).
 
 **Announcement**: `id`, `messageEn`, `messageAm`, `kind` (`banner`, `maintenance`), `startsAt`, `endsAt`, `createdById`.
 
@@ -578,11 +580,11 @@ Return extra fields: `merchantResponseDueAt` (created + 12 h, FR-185), `merchant
 
 **UserBlock** (FR-057): `blockerId`, `blockedId`, `createdAt`. Unique (`blockerId`, `blockedId`). Dispatch and assignment skip blocked pairs.
 
-**DeviceToken** (FR-200): `id`, `userId`, `sessionId?`, `platform` (`android`, `ios`, `web`), `token` (unique), `appVersion`, `lastSeenAt`, `revokedAt?`. Revoked on logout of that session and when the provider says the token is invalid.
+**WebPushSubscription** (FR-200, FR-294, D-54): `id`, `userId`, `sessionId?`, `endpoint` (unique, the push service URL), `p256dhKey`, `authKeyEncrypted` (Bytes), `userAgentLabel`, `lastSeenAt`, `revokedAt?`. Revoked on sign-out of that session, when the user turns push off, and when the push service answers 404 or 410 (expired). The endpoint is never logged in full.
 
 **Notification**: `id`, `userId`, `category` (`orders`, `promotions`, `security`, `ratings`), `title`, `body`, `deepLink`, `readAt?`, `createdAt`, `dedupeKey` (unique per user). Index (`userId`, `readAt`).
 
-**NotificationDelivery**: `id`, `notificationId`, `channel` (`push`, `sms`, `in_app`), `status` (`queued`, `sent`, `delivered`, `failed`, `opened`), `providerRef?`, `attempt`, `updatedAt`. No message body stored here.
+**NotificationDelivery**: `id`, `notificationId`, `channel` (`web_push`, `sms`, `in_app`), `status` (`queued`, `sent`, `delivered`, `failed`, `opened`), `providerRef?`, `attempt`, `updatedAt`. No message body stored here.
 
 **NotificationPreference**: `userId`, `category`, `channel`, `enabled` (Boolean). Unique (`userId`, `category`, `channel`). Security and critical order SMS are enforced in code and cannot be set to false (FR-055).
 
@@ -611,27 +613,6 @@ Return extra fields: `merchantResponseDueAt` (created + 12 h, FR-185), `merchant
 **ListingSearch** (performance, NFR-01): one row per live listing with `listingId` (PK), `partId`, `shopId`, `cityId`, `searchVector`, `categoryId`, `brand`, `condition`, `vehicleModelIds` (array, verified fitment only), `displayPriceSantim`, `available` (Int), `shopLocation` (geography), `ratingAvg`, `updatedAt`. Updated in the same transaction as listing, stock and shop-state changes, or by the `listing_search_refresh` job within 60 s. Search reads only this table plus the cursor.
 
 ---
-
-### 4.2.13 Phase 2 entities (not in the first migration)
-
-These tables are created in a separate migration after the go decision (SRS section 7, FR-263 to FR-283). The design shows them, so they are specified now. Do not build them in P1.
-
-| Entity          | Purpose                               | Key fields                                                                                                                                                                                                         | SRS            |
-| --------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| ServiceProvider | Garage, mechanic or car-wash business | `shopId` (reuses Shop wizard), `providerType` (garage, mechanic, car_wash), `serviceModes` (pickup, self_service, mobile_on_spot), `capacityPerDay`, `acceptsUrgent`, `priceRangeMinSantim`, `priceRangeMaxSantim` | FR-263, FR-264 |
-| ProviderService | One service the provider offers       | `providerId`, `serviceType` (e.g. engine, brake, electrical, interior, exterior, glass), `mode`, `durationMinutes`, `priceMinSantim`, `priceMaxSantim`                                                             | FR-264         |
-| ProviderHours   | Working hours for a provider          | Same rules as ShopHours                                                                                                                                                                                            | FR-268         |
-| Booking         | One service booking                   | `customerId`, `providerId`, `vehicleId`, `mode`, `scheduledAt`, `addressSnapshot?`, `status` (pending, accepted, rejected, in_progress, completed, cancelled), `responseDeadlineAt`                                | FR-266, FR-267 |
-| BookingSlot     | One time slot of a provider           | `providerId`, `startsAt`, `endsAt`, `bookingId?`. Unique (`providerId`, `startsAt`) for active bookings, so double booking is impossible                                                                           | FR-268         |
-| BookingReview   | Review after a completed booking      | Same rules as Review                                                                                                                                                                                               | FR-270         |
-| EscrowHold      | Money held by the licensed partner    | `orderId`, `partnerRef`, `amountSantim`, `status` (held, released, disputed, refunded)                                                                                                                             | FR-271         |
-| WarrantyTerm    | Warranty per part                     | `partId`, `periodMonths`, `coverageText`, `exclusionsText`, `claimProcessText`                                                                                                                                     | FR-272         |
-| WarrantyClaim   | A claim against a part                | `orderId`, `partId`, `status`, evidence uploads                                                                                                                                                                    | FR-272         |
-| FleetAccount    | Company account                       | `companyName`, `tin`, `approvalRules`, `creditTerms`                                                                                                                                                               | FR-278         |
-| FleetMember     | A user inside a fleet account         | `fleetId`, `userId`, `role`                                                                                                                                                                                        | FR-278         |
-
-P2 column on Order: `installerFeeSantim` (nullable, FR-274). Added in the P2 migration only.
-P2 roles (added in the P2 migration): `provider_owner`, `provider_staff`, `fleet_manager`.
 
 ## 4.3 Entity relationship diagram
 
@@ -796,7 +777,7 @@ Hand-written SQL migrations hold these. Prisma cannot express all of them, so th
 | DB-22 | `CashEntry.orderId` unique                                                                                                                                                                                                                | FR-169                       |
 | DB-23 | `PromoRedemption.orderId` unique; per-user limit checked in the same transaction                                                                                                                                                          | FR-146                       |
 | DB-24 | `User.phoneBlindIndex` unique (not the encrypted phone)                                                                                                                                                                                   | FR-012                       |
-| DB-25 | `DeviceToken.token` unique                                                                                                                                                                                                                | FR-200                       |
+| DB-25 | `WebPushSubscription.endpoint` unique | FR-200                       |
 | DB-26 | Payout batch four-eyes rule (trigger using `fourEyesLimitSnapshot`)                                                                                                                                                                       | FR-228                       |
 | DB-27 | `LedgerEntry` unique (`entryGroupId`, `account`, `direction`)                                                                                                                                                                             | NFR-14, no double posting    |
 | DB-28 | `StockMovement` unique (`orderItemId`, `kind`) for `reserve`, `release`, `consume`, `restock`; unique (`returnId`, `orderItemId`) for `return_restock`                                                                                    | D-37, no double stock change |
@@ -841,7 +822,7 @@ Add an index only for a real query. Each index below names the query it supports
 | DataRequest     | (`status`, `dueAt`)                                                                                                     | Export and deletion due dates (FR-262)      |
 | IdempotencyKey  | (`expiresAt`)                                                                                                           | Cleanup job                                 |
 | RefreshTokenUse | (`familyId`)                                                                                                            | Family revoke                               |
-| DeviceToken     | (`userId`, `revokedAt`)                                                                                                 | Push targets                                |
+| WebPushSubscription | (`userId`, `revokedAt`)                                                                                                 | Push targets                                |
 
 Every list is paginated with a cursor (checklist 1.3). Offset pagination is not used on orders, ledger or notifications because items can move during paging (SC-17).
 
@@ -876,7 +857,6 @@ Account deletion rules:
 - Seed data required before the app starts: one `City` (Addis Ababa), `Category` tree, the `PolicyDocument` rows at version `2026.12.1` (draft text, marked not final), the `ConfigVersion` defaults (commission 7 percent, merchant response 10 minutes, rider offer 2 minutes, return window 24 hours, COD new-user limit, rider cash limit, minimum payout amount (value to confirm, D-26), Telebirr fee table (D-6)), and at least one `Super admin` account with TOTP.
 - The partial unique indexes, CHECK constraints, and the `AuditLog` role grant are not in the Prisma schema language. Write them in a hand-written SQL migration and keep the migration file in the same PR (repo rule: DB changes need a migration).
 - Money columns migrate from any earlier float columns to `Int` santim. There are no earlier columns in this new project, so the migration is only the create path.
-- P2 tables (4.2.13) are NOT in the first migration. They come in a later migration after the go decision.
 - Run `prisma migrate deploy` (not `migrate dev`) on staging and production, using `DIRECT_URL` (Supabase direct connection, not the pooler). Never run `migrate dev` against a shared database.
 - First migration on Supabase: enable `postgis` and `pg_trgm`, create the `app` schema, roles and grants, and turn Row Level Security on for every table (4.0.1).
 - Test every migration on a copy of realistic seed data before pilot (checklist 5.3, the "migrations against realistic data" item).
@@ -922,3 +902,6 @@ Account deletion rules:
 | D-38 | Review and return timing                                                  | Reviews from `delivered`; returns only from `delivered` inside the window.                                                                                                                    | Product               |
 | D-44 | COD limit source                                                          | ConfigVersion by customer tier only; zone field removed.                                                                                                                                      | Finance, Ops          |
 | D-47 | Who pays for promo discounts                                              | Platform (`promo_expense`); commission is on the amount before the promo.                                                                                                                     | Finance               |
+| D-51 | Clients | **Decided:** web app only. Sessions store `userAgentLabel`, not an app version. | Owner |
+| D-54 | Push | **Decided:** web push. `WebPushSubscription` replaces `DeviceToken`; `NotificationDelivery.channel` uses `web_push`. | Owner |
+| D-56 | Buyer type | **Decided:** `User.buyerType` (`garage`, `vehicle_owner`). | Owner |
