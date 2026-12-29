@@ -1,7 +1,9 @@
 # 5. API Specification
 
-**Project:** Meda Garage · **Status:** Final draft v1.2 (for review, updated with owner decisions D-6, D-37) · **Date:** 29 Dec 2026
-**Phase:** P1 for sections 5.2.1 to 5.2.15. P2 paths are reserved in 5.2.16 and return 404 while the feature flag is off.
+**Project:** Meda Garage · **Status:** Final draft v1.3 (web app only, Phase 1 only, D-51 to D-56; earlier: D-6, D-37) · **Date:** 29 Dec 2026
+**Phase:** P1 only (D-52). **Clients:** one web app for every role (D-51). There are no mobile clients, so there are no Bearer tokens and no app-version check.
+
+**Change log v1.3:** auth is cookie-only for every role (D-1 updated by D-51); `426 APP_UPDATE_REQUIRED` and `X-App-Version` removed; `/devices` replaced by web push subscriptions (D-54); P2 path list removed (D-52); new endpoints in 5.2.18 for the admin designs and the screens in doc 6 (buyers, staff, finance summary, payout batch detail, disputes list, announcements list, SMS resend, analytics reports, fitment edits, merchant payouts and returns lists, rider candidates).
 **Depends on:** 3. Use Cases, 4. Database · SRS section 2, 3 (NFR-17 to NFR-26, NFR-58, NFR-65)
 **Feeds into:** Controllers and routes (doc 7), function spec (doc 8), API tests (doc 9)
 
@@ -26,7 +28,7 @@
 | Filtering and sorting | `?status=placed&sort=-placedAt`. Only fields listed in this doc are allowed. Others return 400.                                                                                                                                                                                                                                |
 | Field selection       | Not used in P1. Each endpoint returns a fixed shape.                                                                                                                                                                                                                                                                           |
 | Idempotency           | Every `POST` that creates money, orders, deliveries, returns or uploads needs an `Idempotency-Key` header (UUID). Same key and same body returns the saved response. Same key and different body returns 422. Keys live 24 hours (doc 4, `IdempotencyKey`). Full rules for every write path: 5.1.3.                            |
-| Versioning            | Old mobile versions get a `426 Upgrade Required` with `errorCode: APP_UPDATE_REQUIRED` when below the minimum version (NFR-66).                                                                                                                                                                                                |
+| Versioning            | URL version `/api/v1`. The web app and the API are released together; the API stays backward compatible for one release so open pages keep working until they reload (NFR-66). |
 | Timeouts              | Client timeout 15 s (NFR-58). Server handles external calls with a 10 s timeout and a retry policy (doc 8).                                                                                                                                                                                                                    |
 | Request ID            | The server always makes its own `X-Request-Id` (UUID), returns it, and writes it to every log line (NFR-60). A client `X-Request-Id` is kept as `clientRequestId` only if it is a valid UUID; anything else is ignored (stops log injection).                                                                                  |
 | Client IP             | Read only through the known proxy hops (`trust proxy` = exact hop count, NFR-72). Never read `X-Forwarded-For` directly.                                                                                                                                                                                                       |
@@ -36,10 +38,12 @@
 | CORS                  | Web dashboards only. Exact origins from config (`CORS_ORIGINS`), never `*`, also in development. Note: the current code uses `*` in development with credentials and placeholder domains in production (doc 10, C-02).                                                                                                         |
 | Rate limits           | Per IP and per account. Limits are in 5.4. Response `429` includes `Retry-After` seconds.                                                                                                                                                                                                                                      |
 
-### 5.1.1 Authentication (decision needed, see 5.6 D-1)
+### 5.1.1 Authentication (D-1, D-51)
 
-- **Web dashboards (Admin, Finance, Call center, Merchant web):** access and refresh tokens in `httpOnly`, `Secure`, `SameSite=Strict` cookies. State-changing web requests also send an `X-CSRF-Token` header that must match a non-httpOnly `csrf` cookie (double submit). Missing or wrong: 403 `CSRF_FAILED`.
-- **Mobile apps (Customer, Merchant, Rider):** access token sent as `Authorization: Bearer <token>`. Refresh token is kept in Android Keystore or iOS Keychain (NFR-31) and sent in the body of `POST /auth/refresh`.
+- **Every role uses the web app (D-51):** customers, merchants, riders and staff. Access and refresh tokens in `httpOnly`, `Secure`, `SameSite=Strict` cookies. State-changing web requests also send an `X-CSRF-Token` header that must match a non-httpOnly `csrf` cookie (double submit). Missing or wrong: 403 `CSRF_FAILED`.
+- **Device id for limits (FR-006, FR-025, NFR-72):** browsers have no device id, so the API sets a random `did` cookie (httpOnly, `Secure`, `SameSite=Strict`, 1 year) on the first request that lacks it and reads the device id only from that cookie. A `deviceId` sent in a request body is ignored. Clearing cookies gives a new id, so phone and account limits stay the main protection.
+- No `Authorization: Bearer` header is accepted from browsers. Tokens are never readable by JavaScript and never stored in browser storage (NFR-31).
+- The installable web app (PWA) uses the same cookies. Its service worker never caches responses from `/auth/*` or any response that contains personal data, except the rider's current job (FR-292).
 - Access token: JWT, 15 minutes (NFR-19), algorithm `HS256` pinned on verify, `iss` = `meda-garage-api`, `aud` = `meda-garage-apps`, `kid` header for key rotation. Claims: user id, role list, session id. The current code issues 7-day tokens without these checks (doc 10, C-03, C-04). Refresh token rotates on every use. Reuse of an old refresh token revokes the whole family and signs the user out everywhere (NFR-19, DB `Session.familyId`).
 - Staff roles (Admin, Finance, Call center, Field agent, Super admin) need TOTP MFA before any non-auth endpoint works (FR-033). A session without MFA gets `403 MFA_REQUIRED`.
 - Every protected endpoint checks: (1) token valid, (2) account status is `active` (read from the database with at most a 30-second cache, so FR-035 and FR-036 work within 60 s), (3) role grants the action, (4) the resource belongs to the caller or the caller's shop (NFR-21, checklist 2.2). The role check happens on the server every time (FR-035).
@@ -53,10 +57,10 @@
 
 **Why:** on 3G a reply can be lost, a user can tap twice, a rider's phone can resend its offline queue, Telebirr can send the same callback many times, and a job can run again after a crash. Each of these must change data **once**. "Idempotent" means: doing the same request again gives the same result and changes nothing more.
 
-**Client rules (web and mobile)**
+**Client rules (web app)**
 
-- Make one `Idempotency-Key` (UUID v4) per user action, **before** the first send. Reuse the same key on every retry of that action, including after a timeout or app restart (keep it with the pending action). Make a new key only when the user changes the action (cart, address, amount, payment method).
-- Rider offline actions carry a `clientEventId` (UUID) made when the action happens, kept in the queue until the server answers.
+- Make one `Idempotency-Key` (UUID v4) per user action, **before** the first send. Reuse the same key on every retry of that action, including after a timeout or a page reload (keep it with the pending action). Make a new key only when the user changes the action (cart, address, amount, payment method).
+- Rider offline actions carry a `clientEventId` (UUID) made when the action happens, kept in the browser queue (IndexedDB, action data only) until the server answers (FR-293).
 
 **Server rules**
 
@@ -97,7 +101,7 @@ Not idempotent on purpose: `POST /auth/otp/request` (each call sends a new code;
 ## 5.2 Endpoint table (quick reference)
 
 Legend for Auth: **P** = public, **U** = any signed-in user, **C** = Customer, **M** = Merchant owner or staff, **R** = Rider, **A** = admin_ops or super_admin (see doc 4 roles), **F** = Finance, **G** = call-center agent, **FA** = field agent, **W** = webhook (signature).
-P2 endpoints are listed at the end. They exist only when their feature flag is on, otherwise they return `404`.
+Only P1 endpoints exist (D-52).
 
 ### 5.2.1 Auth and sessions
 
@@ -339,7 +343,7 @@ P2 endpoints are listed at the end. They exist only when their feature flag is o
 | GET    | /admin/reports               | A                          | UC-11    | FR-197         | P1    |
 | POST   | /admin/reports/:id/action    | A                          | UC-11    | FR-197, FR-199 | P1    |
 
-### 5.2.11 Notifications and devices
+### 5.2.11 Notifications and web push
 
 | Method | Path                    | Auth           | Use case | FR     | Phase |
 | ------ | ----------------------- | -------------- | -------- | ------ | ----- |
@@ -347,8 +351,6 @@ P2 endpoints are listed at the end. They exist only when their feature flag is o
 | POST   | /notifications/:id/read | U              | UC-12    | FR-201 | P1    |
 | POST   | /notifications/read-all | U              | UC-12    | FR-201 | P1    |
 | DELETE | /notifications/:id      | U              | UC-12    | FR-201 | P1    |
-| POST   | /devices                | U (push token) | UC-12    | FR-200 | P1    |
-| DELETE | /devices/:id            | U              | UC-12    | FR-200 | P1    |
 
 ### 5.2.12 Finance
 
@@ -424,14 +426,6 @@ P2 endpoints are listed at the end. They exist only when their feature flag is o
 | GET    | /ready                 | P                           | —        | checklist 2.4  | P1    |
 | GET    | /version               | P                           | —        | NFR-66         | P1    |
 
-### 5.2.16 Phase 2 (hidden until feature flags are on)
-
-These paths are reserved. They return `404 NOT_FOUND` while the flag is off. They do not appear in the public API docs.
-
-`/services/*`, `/bookings/*`, `/providers/*`, `/escrow/*`, `/warranty/*`, `/fleet/*`, `/orders/:id/installers`, `/orders/merge`. Reserved for FR-263 to FR-283.
-
----
-
 ### 5.2.17 Added in v1.1 (cross-check, doc 10)
 
 These endpoints were missing for P1 requirements.
@@ -490,6 +484,45 @@ These endpoints were missing for P1 requirements.
 | POST   | /ops/orders/:id/unlock-pickup-code   | A (admin_ops) or G                                  | UC-06    | FR-287                                                                                             | P1    |
 
 Removed: `POST /admin/surveys/responses` (moved to `/surveys/responses`).
+
+### 5.2.18 Added in v1.3 (web app only, admin designs, doc 6 screens)
+
+Found while mapping every web screen (doc 6, 6.18) and the admin designs to this doc.
+
+| Method | Path | Auth | Use case | FR | Phase |
+| ------ | ---- | ---- | -------- | -- | ----- |
+| POST | /users/me/push-subscriptions | U | UC-12 | FR-294 | P1 |
+| DELETE | /users/me/push-subscriptions/:id | U | UC-12 | FR-294 | P1 |
+| GET | /admin/buyers | A | UC-13 | FR-295 | P1 |
+| GET | /admin/staff | A | UC-13 | FR-218 | P1 |
+| POST | /admin/staff/invitations | A (Super admin for admin, finance and super admin roles) | UC-13 | FR-218 | P1 |
+| POST | /admin/staff/:userId/revoke | A (reason) | UC-13 | FR-218 | P1 |
+| GET | /finance/summary | F | UC-15 | FR-225, FR-226 | P1 |
+| GET | /finance/payout-batches/:id | F | UC-15 | FR-226, FR-291 | P1 |
+| GET | /admin/disputes | A | UC-10 | FR-189, FR-213 | P1 |
+| GET | /admin/announcements | A | UC-13 | FR-230 | P1 |
+| POST | /admin/sms-deliveries/:id/resend | A (reason) | UC-12 | FR-206, NFR-70 | P1 |
+| GET | /admin/analytics/:reportType | A, F | UC-13, UC-15 | FR-216, FR-235 | P1 |
+| GET | /admin/fitment | A | UC-13 | FR-122 | P1 |
+| POST | /admin/fitment | A | UC-13 | FR-122 | P1 |
+| PATCH | /admin/fitment/:id | A | UC-13 | FR-122 | P1 |
+| GET | /shops/me/payouts | M (owner) | UC-09 | FR-227, FR-291 | P1 |
+| GET | /shop-returns | M | UC-10 | FR-187 | P1 |
+| GET | /ops/orders/:id/rider-candidates | A (admin_ops) | UC-08 | FR-174 | P1 |
+| GET | /admin/reviews | A | UC-11 | FR-197 | P1 |
+| GET | /finance/refunds | F | UC-15 | FR-189, FR-228 | P1 |
+| GET | /field/shops | FA (own drafts only) | UC-17 | FR-074 | P1 |
+
+Rules:
+
+- **Push subscriptions:** body `{ endpoint, keys: { p256dh, auth }, userAgentLabel }`. Same endpoint again: 200 with the existing id (idempotent). The public VAPID key comes from `GET /app-config` (`webPushPublicKey`). Sign-out of a session revokes its subscriptions.
+- **`GET /users/me` (existing path, shape now fixed):** `{ id, fullName, phoneMasked, roles: Role[], status, language, buyerType?, shop?: { id, name, status, staffRole }, mfaEnabled, mfaRequired }`. `roles` lists every active `RoleAssignment` (a user can hold more than one). Never tokens. The web app picks the home screen and the allowed routes from `roles` (doc 6, 6.15); the server still checks every request.
+- **`/admin/buyers`:** filters `buyerType` (`garage`, `vehicle_owner`), `status`, `q` (name or phone); cursor list. Phones are masked (`phoneMasked`). Order counts come from the server.
+- **`/admin/staff/invitations`:** body `{ fullName, phone, role }`, role one of `admin_ops`, `call_center`, `field_agent`, `finance`, `super_admin`. Sends an SMS invite link (single use, 48 hours). The invited person sets a password and TOTP on first sign-in (FR-033). Audit-logged.
+- **`/admin/analytics/:reportType`:** `reportType` one of `orders`, `gmv`, `commission`, `payouts`, `cash`, `merchants`, `riders`, `ratings`, `pilot_goals`; `from`, `to`; `format=csv` returns a CSV file. (Named `analytics` so it does not clash with `/admin/reports`, which is abuse reports.)
+- **`/ops/orders/:id/rider-candidates`:** online riders in the zone with `distanceKm`, `activeJobs`, `rating`, `cashHeldSantim`. Sorted by distance for display only. Ops choose; there is no automatic choice (D-43).
+- **`GET /admin/riders`** (existing) also returns `availability`, `rating` and `cashHeldSantim` per rider, for the Riders page.
+- **`/finance/summary`:** `dueToMerchantsSantim`, `shopsPending`, `cashWithRidersSantim`, `ridersToSettle`, `telebirrSettled7dSantim`, `reconciled` (boolean).
 
 ## 5.3 Endpoint detail (key endpoints)
 
@@ -595,7 +628,7 @@ Rules:
 
 ### POST /auth/refresh
 
-Request (mobile): `{ "refreshToken": "…" }`. Web: cookie only.
+Request: no body. The refresh token comes only from its httpOnly cookie (path `/api/v1/auth`).
 
 Rules:
 
@@ -838,7 +871,7 @@ Limits live in config, not code (NFR-68 cost control). Counters use the shared s
 | 403  | FOUR_EYES_REQUIRED           | Needs second approver                                                                                       |
 | 403  | CASH_LIMIT_REACHED           | Rider over cash limit                                                                                       |
 | 404  | NOT_FOUND                    | Resource missing or not visible to caller. Same response for both cases.                                    |
-| 404  | FEATURE_NOT_AVAILABLE        | P2 feature flag is off                                                                                      |
+| 404  | FEATURE_NOT_AVAILABLE        | Feature flag is off for this city or role                                                                                      |
 | 409  | CONFLICT                     | Generic conflict                                                                                            |
 | 409  | PHONE_ALREADY_REGISTERED     | Number exists (register only)                                                                               |
 | 409  | CART_CHANGED                 | Cart version changed                                                                                        |
@@ -877,13 +910,11 @@ Limits live in config, not code (NFR-68 cost control). Counters use the shared s
 | 422  | INVALID_FILE_TYPE            | Import file is not CSV or XLSX (checked by content)                                                         |
 | 422  | IMPORT_TOO_LARGE             | More than 2,000 rows                                                                                        |
 | 422  | EMPTY_FILE                   | Import file has no data rows                                                                                |
-| 409  | SLOT_TAKEN                   | (P2 only) Provider slot already booked. Used from the P2 booking API.                                       |
 | 423  | ACCOUNT_LOCKED               | Too many failed sign-ins                                                                                    |
 | 423  | OTP_LOCKED                   | Too many wrong OTP codes                                                                                    |
 | 423  | DELIVERY_CODE_LOCKED         | Too many wrong delivery codes                                                                               |
 | 423  | PICKUP_CODE_LOCKED           | Too many wrong pickup codes (FR-287)                                                                        |
 | 423  | ACCOUNT_RESTRICTED           | Account blocked from orders (fake-order rules, NFR-27)                                                      |
-| 426  | APP_UPDATE_REQUIRED          | App version too old (NFR-66)                                                                                |
 | 428  | CAPTCHA_REQUIRED             | Show CAPTCHA first (FR-025)                                                                                 |
 | 429  | RATE_LIMITED                 | Generic rate limit                                                                                          |
 | 429  | OTP_SEND_LIMIT               | OTP send limit (FR-006)                                                                                     |
@@ -904,7 +935,7 @@ Rules for all errors: 429 and 503 always send `Retry-After`. No stack trace, no 
 
 | #    | Decision                                         | Recommendation                                                                                                                                                                                                                                      |
 | ---- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D-1  | Mobile auth: cookies or bearer tokens            | Web uses httpOnly cookies. Mobile uses Bearer access token and a refresh token in secure storage. Native apps do not handle cookies well. **This differs from the worksim repo rule ("no Bearer header"). Raise this with the team before coding.** |
+| D-1  | Auth for the clients | **Decided (D-51):** there are only web clients, so every role uses httpOnly cookies with CSRF double submit. No Bearer tokens. |
 | D-9  | Error envelope shape                             | Use the team template's `ApiError` shape. Add `errorCode` and `requestId`. Accepted.                                                                                                                                                                |
 | D-10 | Phone already registered at OTP request          | Showing "already registered" at `/otp/request` helps users, but lets anyone check if a number has an account. The SRS (FR-012) asks for this message. Accept it, and rate-limit the check (5.4).                                                    |
 | D-5  | Stock reserved at order creation for Telebirr    | Reserve at creation (see 5.3). Release on payment failure or timeout.                                                                                                                                                                               |

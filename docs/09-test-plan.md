@@ -1,7 +1,7 @@
 # 9. Test Plan and Test Files
 
-**Project:** Meda Garage · **Status:** Final draft v1.2 (for review, updated with owner decisions D-6, D-7, D-26, D-34, D-35, D-37, D-39) · **Date:** 29 Dec 2026
-**Phase:** P1 for sections 9.0 to 9.15 and 9.17 to 9.22. P2 placeholders are in 9.16 and are skipped in P1 CI.
+**Project:** Meda Garage · **Status:** Final draft v1.3 (web app only and Phase 1 only, D-51, D-52, D-53, D-54) · **Date:** 29 Dec 2026
+**Phase:** P1 only (D-52). The web app's own test files and test IDs (WT-…) are in doc 6, section 6.19; this doc keeps the backend tests, the shared end-to-end journeys and the release checks.
 **Depends on:** 3. Use Cases, 4. Database, 5. API, 6. Frontend, 7. Folder structure, 8. Function spec · SRS section 2, 3, 5 (scenarios SC-01 to SC-50)
 **Feeds into:** Test file creation (empty but failing before implementation, in the order of doc 7, 7.7)
 
@@ -11,16 +11,16 @@
 
 ## 9.0 Scope and phase
 
-| Area                               | P1                       | P2                                 |
-| ---------------------------------- | ------------------------ | ---------------------------------- |
-| Backend unit and integration tests | Yes (all sections below) | Placeholders only (9.16)           |
-| Web (admin, finance, merchant web) | Yes                      | Placeholders only                  |
-| Mobile (customer, merchant, rider) | Yes                      | Placeholders only                  |
-| End-to-end journeys                | 8 P1 journeys (9.12)     | 3 P2 journeys (9.16)               |
-| Performance, load, restore         | Yes (9.11)               | Repeat at P2 go                    |
-| Security                           | Yes (9.9)                | Repeat, plus escrow partner checks |
+| Area                                           | P1                                              |
+| ---------------------------------------------- | ----------------------------------------------- |
+| Backend unit and integration tests             | Yes (all sections below)                        |
+| Web app, every role, phone and desktop layouts | Yes (doc 6, 6.19, and 9.13 below)               |
+| End-to-end journeys                            | 8 journeys (9.12), each on a phone and a desktop viewport |
+| Installable web app and offline rider queue    | Yes (9.22.8)                                    |
+| Performance, load, restore                     | Yes (9.11, 9.15)                                |
+| Security                                       | Yes (9.9)                                       |
 
-Phase 2 tests are not run in P1 CI. They are written as skipped placeholders, so the list exists and nobody forgets them.
+There are no mobile apps (D-51) and no later-phase tests (D-52).
 
 ---
 
@@ -31,14 +31,13 @@ Phase 2 tests are not run in P1 CI. They are written as skipped placeholders, so
 | Unit               | One pure function or one service with mocks                                                                                                   | Vitest                                                                       | Every PR, local hook                             |
 | Integration (DB)   | Services with a real Postgres database, including DB constraints                                                                              | Vitest + Testcontainers or a Postgres service container                      | Every PR in CI                                   |
 | API (HTTP)         | Routes, middleware, validation, envelope and error codes                                                                                      | Vitest + Supertest                                                           | Every PR in CI                                   |
-| Contract           | Backend responses match `openapi/openapi.yaml` (made from the Zod schemas in `src/schemas/`); web and mobile repos test against the same file | Zod schemas + OpenAPI diff                                                   | Every PR in CI                                   |
-| Component          | Web and mobile screens in each state (doc 6, 6.3)                                                                                             | Vitest + Testing Library (web); Jest + React Native Testing Library (mobile) | In the web and mobile repos (D-40)               |
-| End-to-end, web    | Admin and merchant web journeys against staging                                                                                               | Playwright                                                                   | Nightly and before release, from the web repo    |
-| End-to-end, mobile | Customer, merchant and rider journeys on Android against staging                                                                              | Maestro (D-21)                                                               | Nightly and before release, from the mobile repo |
+| Contract           | Backend responses match `openapi/openapi.yaml` (made from the Zod schemas in `src/schemas/`); the web app repo tests against the same file | Zod schemas + OpenAPI diff                                                   | Every PR in CI                                   |
+| Component          | Web screens in each state (doc 6, 6.3), at phone and desktop widths | Vitest + Testing Library | In the web app repo (D-40) |
+| End-to-end, web    | Journeys for every role (buyer, merchant, rider, staff) against staging, at a phone viewport (360 × 800, Chrome Android emulation) and a desktop viewport (1440 × 900) | Playwright                                                                   | Nightly and before release, from the web repo    |
 | Security           | Access control, secrets, injection, upload safety                                                                                             | Vitest suites + OWASP ZAP baseline scan                                      | Every PR (unit and API), weekly (scan)           |
 | Performance        | Search latency, API p95, bulk import                                                                                                          | k6                                                                           | Before pilot and monthly                         |
 | Restore            | Backup restore into a clean database                                                                                                          | Script + checklist                                                           | Before pilot, then monthly (NFR-07)              |
-| Accessibility      | Contrast, labels, text scale                                                                                                                  | axe (web), Accessibility Scanner (Android), manual TalkBack                  | Every PR (web), before pilot (mobile)            |
+| Accessibility      | Contrast, labels, text scale                                                                                                                  | axe in Playwright (web), manual screen reader check (TalkBack on Android Chrome, NVDA or VoiceOver on desktop) | Every PR (web), before pilot (mobile)            |
 
 ### 9.1.1 Test data and test accounts
 
@@ -295,7 +294,6 @@ Every route in doc 5, 5.2 is tested for: no session, wrong role, missing MFA (st
 | Admin (5.2.13)                   | 401                                         | 403 for finance on admin-only routes | 403 without MFA                            | —                                                     | 404                         |
 | Call center (5.2.14)             | 401                                         | 403 for merchant                     | 403 without MFA                            | Masked phone in every response (FR-223)               | —                           |
 | Webhooks (5.2.15)                | Signature required (401)                    | —                                    | —                                          | —                                                     | —                           |
-| P2 paths (5.2.16)                | 404 FEATURE_NOT_AVAILABLE while flag is off | —                                    | —                                          | —                                                     | —                           |
 
 Rules tested for every resource type (NFR-21, checklist 2.2): a user with a valid session who is not the owner, or who is in another shop, gets the same 404 as for a missing id. This stops the attacker learning whether an id exists.
 
@@ -329,7 +327,7 @@ Rules tested for every resource type (NFR-21, checklist 2.2): a user with a vali
 | T-SEC-22 | XSS in review                   | `<script>` in comment                                                             | Stored escaped, shown as text in web                                              |
 | T-SEC-23 | Mass assignment                 | Extra fields in PATCH (role, status, price on order)                              | Ignored or 400                                                                    |
 | T-SEC-24 | Money tampering                 | Client sends total of 1 ETB in place of server total                              | Server total used, no error leak                                                  |
-| T-SEC-25 | Mobile storage                  | Inspect app storage                                                               | Tokens only in Keychain/Keystore (NFR-31)                                         |
+| T-SEC-25 | Browser storage | Inspect localStorage, sessionStorage, IndexedDB and the service-worker cache after sign-in and during a rider offline queue | No token, session or user profile anywhere; the queue holds only rider actions; everything cleared on sign-out (NFR-31, FR-293) |
 | T-SEC-26 | Secret scan                     | CI scan of repo and bundle                                                        | No secret pattern (NFR-24)                                                        |
 | T-SEC-27 | Dependency scan                 | CI                                                                                | No critical open, high within 30 days (NFR-28)                                    |
 | T-SEC-28 | Staff access                    | Staff tool called without MFA                                                     | 403 MFA_REQUIRED (NFR-32)                                                         |
@@ -368,7 +366,6 @@ These run against a migrated test database. Mocked Prisma cannot prove them (doc
 | T-DB-20 | DB-20 no hard delete                           | DELETE on Order, Payment, LedgerEntry                      | Rejected                                             |
 | T-DB-21 | DB-21 user delete restricted                   | DELETE User with orders                                    | Rejected (RESTRICT)                                  |
 | T-DB-22 | Migration                                      | Run all migrations on seed copy; roll forward              | Pass. Row counts unchanged.                          |
-| T-DB-23 | Phase 2 tables absent                          | Schema in P1 build                                         | No ServiceProvider, Booking, EscrowHold tables exist |
 
 ---
 
@@ -376,7 +373,7 @@ These run against a migrated test database. Mocked Prisma cannot prove them (doc
 
 | ID       | Flow                                              | Expected                                                                        |
 | -------- | ------------------------------------------------- | ------------------------------------------------------------------------------- |
-| T-API-01 | Register → login → refresh → logout               | Each step correct envelope. Cookies set for web. Bearer for mobile.             |
+| T-API-01 | Register → login → refresh → logout               | Each step correct envelope. Cookies set (httpOnly access and refresh, readable csrf). A Bearer header is ignored. |
 | T-API-02 | Cart → quote → place order (COD)                  | Order placed. Stock reserved. Merchant notified (job).                          |
 | T-API-03 | Place order (Telebirr) → provider webhook success | Order placed. Stock still reserved.                                             |
 | T-API-04 | Telebirr webhook success after cancel             | Automatic refund created (SC-25)                                                |
@@ -390,7 +387,7 @@ These run against a migrated test database. Mocked Prisma cannot prove them (doc
 | T-API-12 | Search with cursor after items removed            | No duplicate, no skip (SC-17)                                                   |
 | T-API-13 | Expire merchant response (fake clock)             | Order cancelled, refund, merchant missed count (SC-26)                          |
 | T-API-14 | Maintenance mode on                               | 503 with message, apps show maintenance (SC-47)                                 |
-| T-API-15 | App version below minimum                         | 426 APP_UPDATE_REQUIRED                                                         |
+| T-API-15 | Device id cookie | First request without `did` gets one; a `deviceId` in the body is ignored (doc 5, 5.1.1) |
 | T-API-16 | Terms version changed with open order             | New action needs re-accept (403 CONSENT_REQUIRED); open order continues (SC-50) |
 
 ---
@@ -399,20 +396,20 @@ These run against a migrated test database. Mocked Prisma cannot prove them (doc
 
 | ID     | Journey                                        | Client                        | Steps (short)                                                                 | Pass condition                  |
 | ------ | ---------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------- | ------------------------------- |
-| E2E-01 | Customer sign-up and first order (COD)         | Mobile                        | OTP, role, password, consents, search, add to cart, checkout COD, place order | Order Placed. Merchant sees it. |
-| E2E-02 | Customer sign-up and order (Telebirr, sandbox) | Mobile                        | As E2E-01, pay with sandbox, return to app                                    | Paid state shown. Order Placed. |
-| E2E-03 | Merchant onboarding to approval                | Mobile + Admin web            | Supplier wizard 3 steps (D-39), submit, admin approve                         | Shop Verified. Trial shown.     |
-| E2E-04 | Merchant accepts and hands over                | Mobile (merchant)             | New order, accept, handed over, rider code                                    | Order Accepted then Picked up.  |
-| E2E-05 | Rider delivers with code                       | Mobile (rider)                | Offer accept, arrive shop, pick up, code, cash                                | Delivered, cash recorded.       |
-| E2E-06 | Return and refund                              | Mobile (customer) + Admin web | Return request, merchant respond, admin refund                                | Refund and ledger shown.        |
-| E2E-07 | Finance payout batch with four-eyes            | Admin web (two accounts)      | Create batch, second approves, export, mark paid                              | Payout marked paid.             |
-| E2E-08 | Call-center assisted order                     | Admin web (call center)       | Find caller, create light profile, order, SMS sent                            | Order flagged assisted.         |
+| E2E-01 | Customer sign-up and first order (COD)         | Web, buyer | OTP, role, password, consents, search, add to cart, checkout COD, place order | Order Placed. Merchant sees it. |
+| E2E-02 | Customer sign-up and order (Telebirr, sandbox) | Web, buyer | As E2E-01, pay with sandbox, return to app                                    | Paid state shown. Order Placed. |
+| E2E-03 | Merchant onboarding to approval                | Web, merchant + admin | Supplier wizard 3 steps (D-39), submit, admin approve                         | Shop Verified. Trial shown.     |
+| E2E-04 | Merchant accepts and hands over                | Web, merchant | New order, accept, handed over, rider code                                    | Order Accepted then Picked up.  |
+| E2E-05 | Rider delivers with code                       | Web, rider (installed web app) | Offer accept, arrive shop, pick up, code, cash                                | Delivered, cash recorded.       |
+| E2E-06 | Return and refund                              | Web, buyer + merchant + admin | Return request, merchant respond, admin refund                                | Refund and ledger shown.        |
+| E2E-07 | Finance payout batch with four-eyes            | Web, finance (two accounts) | Create batch, second approves, export, mark paid                              | Payout marked paid.             |
+| E2E-08 | Call-center assisted order                     | Web, call center | Find caller, create light profile, order, SMS sent                            | Order flagged assisted.         |
 
-Each journey also runs its failure variants in the component and API tests above (for example SC-23, SC-29, SC-31).
+Every journey runs twice: at a phone viewport (360 × 800) and a desktop viewport (1440 × 900). Each journey also runs its failure variants in the component and API tests above (for example SC-23, SC-29, SC-31).
 
 ---
 
-## 9.13 Screen state tests (web and mobile)
+## 9.13 Screen state tests (web app, phone and desktop)
 
 Every screen in doc 6, 6.4 has a test for each state in doc 6, 6.3 that applies to it. The rule is checked in CI: a screen with no state tests fails the build.
 
@@ -429,7 +426,7 @@ Every screen in doc 6, 6.4 has a test for each state in doc 6, 6.3 that applies 
 | T-UI-09 | Upload control                | Progress, cancel, retry, interrupted and resumed (SC-21), file too large (SC-22)                                                                        |
 | T-UI-10 | Every page                    | Maintenance, update-required, not-found (SC-15)                                                                                                         |
 
-Accessibility checks on every screen: contrast (NFR-41, axe on web, scanner on Android), 48 dp touch targets, 200 percent text scale without clipping (NFR-43, Amharic included), labels on icon controls (NFR-44), text plus icon for status (NFR-45), focus to first error (NFR-46).
+Accessibility checks on every screen: contrast (NFR-41, axe), 48 px touch targets on phone layouts, 200 percent text scale without clipping (NFR-43, Amharic included), labels on icon controls (NFR-44), text plus icon for status (NFR-45), focus to first error (NFR-46).
 
 ---
 
@@ -517,8 +514,8 @@ Each scenario from SRS section 5 maps to at least one test. "Test ID" is the ID 
 | T-NFR-01 | NFR-01 | k6 search on 50,000 listings, 4G profile                                              | p95 under 2 s                                                               |
 | T-NFR-02 | NFR-02 | k6 read and write endpoints                                                           | Reads p95 under 300 ms, writes under 800 ms                                 |
 | T-NFR-03 | NFR-16 | Time zone tests: order at 23:50 Addis, daily stats                                    | Counted on Addis day                                                        |
-| T-NFR-04 | NFR-03 | Device lab, 2 GB Android 8                                                            | Cold start under 4 s                                                        |
-| T-NFR-05 | NFR-04 | Build check                                                                           | Buyer and merchant app under 40 MB. Session under 3 MB.                     |
+| T-NFR-04 | NFR-03 | Chrome on a 2 GB Android 8 phone, 3G profile; and desktop Lighthouse | First content under 2.5 s on phone (repeat visit under 1.5 s); desktop LCP under 2.5 s |
+| T-NFR-05 | NFR-04 | Build check (bundle analyser) | First-screen JavaScript per role under 200 KB gzipped. Session under 3 MB. |
 | T-NFR-06 | NFR-07 | Restore drill (run by the PM, D-35): Supabase backup restored into a separate project | Restored in under 4 h, data within 24 h of backup                           |
 | T-NFR-07 | NFR-08 | Fault injection: SMS primary down, maps down, Telebirr down                           | Failover, manual address, COD-only message                                  |
 | T-NFR-08 | NFR-09 | Restart during order timer                                                            | Timer still fires after restart                                             |
@@ -531,28 +528,14 @@ Each scenario from SRS section 5 maps to at least one test. "Test ID" is the ID 
 | T-NFR-15 | NFR-22 | ASVS Level 2 checklist, OWASP Top 10 review                                           | Documented, no open critical                                                |
 | T-NFR-16 | NFR-29 | Penetration test before pilot (organised by the PM, D-35)                             | Zero critical or high open at pilot start                                   |
 | T-NFR-17 | NFR-58 | Throttled network at 3G profile                                                       | Retry works, no duplicate writes                                            |
-| T-NFR-18 | NFR-61 | Crash-free sessions in pilot                                                          | At least 98 percent                                                         |
+| T-NFR-18 | NFR-61 | Browser error rate in pilot (error tool) | At least 98 percent of sessions without an error |
 | T-NFR-19 | NFR-68 | Billing alerts                                                                        | Alert at 80 percent of monthly budget                                       |
 
 ---
 
-## 9.16 Phase 2 test placeholders (not run in P1 CI)
+## 9.16 (removed)
 
-| ID        | Area                      | Planned test (skipped in P1)                                                                     |
-| --------- | ------------------------- | ------------------------------------------------------------------------------------------------ |
-| T-P2-01   | Booking slot              | Two parallel bookings for one slot: one 201, one 409 SLOT_TAKEN (F-P2-01)                        |
-| T-P2-02   | Booking timeout           | Provider does not respond: booking expired, slot released (F-P2-03)                              |
-| T-P2-03   | Capacity                  | Provider at `capacityPerDay` cannot take more (FR-268)                                           |
-| T-P2-04   | Booking review            | Review refused before completed booking (FR-270)                                                 |
-| T-P2-05   | Escrow hold and release   | Buyer confirms: release. No confirm: auto-release after period. Dispute: hold (F-P2-04, F-P2-05) |
-| T-P2-06   | Warranty claim            | Claim outside period refused. Claim with evidence accepted (F-P2-06)                             |
-| T-P2-07   | Installer fee             | Quote includes fee, total unchanged for P1 callers (F-P2-07)                                     |
-| T-P2-08   | Fleet                     | Approval rules, bulk pricing, invoices (FR-278)                                                  |
-| E2E-P2-01 | Garage booking end to end | Customer books, provider accepts, completes, reviews                                             |
-| E2E-P2-02 | Escrow order              | Pay, hold, delivery confirm, release                                                             |
-| E2E-P2-03 | Fleet bulk order          | Company account, approvals, invoice                                                              |
-
-Feature flag test: with a P2 flag off, every P2 route returns 404 FEATURE_NOT_AVAILABLE and P2 tiles are not shown (FR-231). This test runs in P1 CI, because it protects the P1 release.
+Phase 2 placeholders were removed (D-52).
 
 ---
 
@@ -598,7 +581,6 @@ Do not trust the green check alone. For every PR that touches money, stock, stat
 - [ ] Open-decision values (D-items) come from config, not hard-coded numbers in tests.
 - [ ] Secrets in tests are sentinel strings, so the sweeps can detect leaks.
 - [ ] The test file path mirrors the source file (doc 7, 7.4).
-- [ ] No P2 path was built without its P2 gate.
 
 ---
 
@@ -623,7 +605,7 @@ Do not trust the green check alone. For every PR that touches money, stock, stat
 
 | #                                  | Item                                                                                                           | Owner                                                           |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| D-31                               | Test tools: Vitest, Supertest, Playwright, Maestro. **Accepted.**                                              | Backend and frontend leads                                      |
+| D-31                               | Test tools: Vitest, Supertest, Playwright. (Maestro dropped: no mobile apps, D-51.) **Accepted.**                                              | Backend and frontend leads                                      |
 | D-32                               | CI must start a Postgres 16 service and run migrations before tests (release blocker, from the worksim CI gap) | DevOps                                                          |
 | D-33                               | Telebirr sandbox credentials for staging (never in repo)                                                       | **Decided:** owner or PM (M)                                    |
 | D-34                               | Staging SMS                                                                                                    | **Decided:** real telecom gateway with a test-number allow-list |
@@ -755,3 +737,19 @@ These cover gaps found in doc 10. All P1.
 | T-IDM-12 | Telebirr fee               | Paid event                                                          | Fee posted to `payment_fee_expense`; merchant payout not reduced by it (D-6)           |
 | T-SB-01  | Supabase access            | Call the Supabase Data API with the anon key for an app table       | Refused (not exposed / RLS deny) (doc 4, 4.0.1)                                        |
 | T-SMS-01 | staging SMS                | Send to a number not on the allow-list                              | Logged and dropped; no SMS sent (D-34)                                                 |
+
+### 9.22.8 Web app only: responsive, installable, offline and web push (D-51, D-53, D-54)
+
+| ID       | Area                  | Case                                                                       | Expected                                                                                      |
+| -------- | --------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| T-WEB-01 | Responsive layout     | Every route at 360, 768, 1024 and 1440 px                                  | No horizontal page scroll (tables scroll inside their card), no clipped text, nav fits (FR-296) |
+| T-WEB-02 | Role-based screens    | Sign in as each role                                                       | Only that role's navigation and routes; other routes show access denied; the API also refuses |
+| T-WEB-03 | Installable web app   | Manifest and service worker on staging                                     | Install prompt works on Android Chrome; app opens full screen (FR-292)                        |
+| T-WEB-04 | Offline rider queue   | Rider goes offline, records arrive, pick up, code and cash, then reconnects | Events sent once, in order, through `/rider/sync`; duplicates return `duplicate` (FR-293)       |
+| T-WEB-05 | Offline queue privacy | Sign out with queued events                                                | User warned first; queue cleared after sign-out (FR-293, T-SEC-25)                            |
+| T-WEB-06 | Service worker cache  | Inspect cache after using every role                                       | No `/auth/*` responses and no personal data cached, except the rider's current job (doc 5, 5.1.1) |
+| T-WEB-07 | New release           | Deploy a new build while a page is open                                    | "Reload to update" shown; form data kept (NFR-66)                                             |
+| T-WEB-08 | Web push subscribe    | Allow push, then sign out                                                  | Subscription saved, then revoked (FR-294)                                                     |
+| T-WEB-09 | Push expired          | Push service answers 410                                                   | Subscription revoked; critical message goes by SMS (FR-203)                                   |
+| T-WEB-10 | Push not allowed      | Merchant blocked notifications                                             | New order: sound in open tab and SMS (FR-159, FR-203)                                         |
+| T-WEB-11 | Browsers              | Last 2 versions of Chrome, Edge, Firefox, Safari (iPhone and Mac)          | All journeys pass; on iPhone, push only after "Add to Home Screen" (NFR-56, NFR-57)           |
