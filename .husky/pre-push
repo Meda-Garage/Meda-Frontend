@@ -1,9 +1,11 @@
 #!/bin/sh
-git fetch origin main --quiet
+git fetch origin dev --quiet
 
-if git rev-parse --verify origin/main >/dev/null 2>&1; then
-  npx vitest run --changed origin/main
+npx tsc -b
+
+if git rev-parse --verify origin/dev >/dev/null 2>&1; then
+  npx vitest run --changed origin/dev
 else
-  echo "origin/main not found — running full test suite once."
-  npm run test
+  echo "origin/dev not found, running the full test suite."
+  npm test -- --run
 fi

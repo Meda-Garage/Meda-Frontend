@@ -1,0 +1,60 @@
+name: PR policy
+
+on:
+  pull_request:
+    branches: [main, dev]
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  pr-description:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the PR description
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits" --jq '.[].sha' > commits.txt
+          python3 - <<'PY'
+          import os, re, sys
+
+          body = re.sub(r'<!--.*?-->', '', os.environ.get('PR_BODY') or '', flags=re.S)
+          parts = re.split(r'^##[ \t]+(.+?)\s*$', body.replace('\r', ''), flags=re.M)
+          sections = {name: text.strip() for name, text in zip(parts[1::2], parts[2::2])}
+          errors = []
+
+          for name in ['Issue', 'What this PR does', 'Commits', 'Tests', 'Lint and build']:
+              if not sections.get(name):
+                  errors.append(f'Fill in the "## {name}" section.')
+
+          issue = sections.get('Issue')
+          if issue and not re.search(r'#\d+\W+\w', issue):
+              errors.append('Issue: write the number and title, e.g. "#12 - Add login page".')
+
+          commits = sections.get('Commits')
+          if commits:
+              real = open('commits.txt').read().split()
+              listed = re.findall(r'\b[0-9a-f]{7,40}\b', commits)
+              if not listed:
+                  errors.append('Commits: list at least one commit hash (7+ characters).')
+              for h in listed:
+                  if not any(sha.startswith(h) for sha in real):
+                      errors.append(f'Commits: {h} is not a commit in this PR.')
+
+          tests = sections.get('Tests')
+          if tests and not re.search(r'\d', tests):
+              errors.append('Tests: give the numbers (run, passed, failed).')
+
+          checks = (sections.get('Lint and build') or '').lower()
+          if checks and not ('lint' in checks and 'build' in checks):
+              errors.append('Lint and build: report both results.')
+
+          for e in errors:
+              print(f'::error::{e}')
+          sys.exit(1 if errors else 0)
+          PY
