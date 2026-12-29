@@ -1,11 +1,2 @@
-#!/bin/sh
-git fetch origin dev --quiet
-
-npx tsc -b
-
-if git rev-parse --verify origin/dev >/dev/null 2>&1; then
-  npx vitest run --changed origin/dev
-else
-  echo "origin/dev not found, running the full test suite."
-  npm test -- --run
-fi
+# Lint, format check, typecheck and unit tests. Tests run here, not on pre-commit.
+npm run check

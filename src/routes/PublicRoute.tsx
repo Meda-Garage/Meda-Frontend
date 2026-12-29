@@ -1,8 +1,16 @@
-import { Navigate, Outlet } from 'react-router-dom';
-import { useAuthStore } from '@/store/auth.store';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import PageLoader from '@/components/common/PageLoader';
 import { ROUTES } from '@/constants';
+import { useSession } from '@/hooks/useSession';
+import { safeRedirectPath } from '@/utils/redirect';
 
+/** Pages for signed-out users only (sign-in). A signed-in user goes back to where they were. */
 export default function PublicRoute() {
-  const token = useAuthStore((s) => s.token);
-  return token ? <Navigate to={ROUTES.HOME} replace /> : <Outlet />;
+  const location = useLocation();
+  const { data: user, isPending } = useSession();
+
+  if (isPending) return <PageLoader />;
+  if (user) return <Navigate to={safeRedirectPath(location.state, ROUTES.HOME)} replace />;
+
+  return <Outlet />;
 }
