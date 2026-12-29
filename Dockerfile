@@ -25,7 +25,7 @@ RUN API_ORIGIN="$(node -e 'process.stdout.write(new URL(process.env.VITE_API_URL
  && sed "s#__API_ORIGIN__#${API_ORIGIN}#g" nginx/security-headers.conf > /out/security-headers.conf
 
 # ---- runtime: static files on unprivileged nginx (port 8080, non-root) ----
-FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /out/security-headers.conf /etc/nginx/snippets/security-headers.conf
